@@ -1,0 +1,1068 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ระบบบันทึกข้อมูลและแดชบอร์ด Potential Donor (ต.ค. 68 - ก.ย. 69)</title>
+  
+  <!-- Thai Font: Sarabun -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+  
+  <!-- Chart.js CDN for interactive charts -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+  <!-- Firebase App & Firestore SDK (Compat CDN) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- Top Application Header -->
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="header-left">
+        <button class="sidebar-toggle-btn no-print" id="sidebar-toggle-btn" onclick="toggleSidebar()" title="เปิด/ปิดแถบเมนูด้านซ้าย">☰</button>
+        <div class="brand">
+          <div class="brand-icon">🫀</div>
+          <div class="brand-text">
+            <h1>Potential Donor Registry & Dashboard</h1>
+            <p>ระบบบันทึกและรายงานข้อมูลผู้บริจาคอวัยวะและดวงตา</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <!-- Role Status Indicator Badge -->
+        <div class="role-badge viewer" id="role-badge">
+          <span id="role-icon">👁️</span>
+          <span id="role-text">โหมดผู้ชม (ดูอย่างเดียว)</span>
+        </div>
+
+        <!-- Admin Login / Logout Button -->
+        <button class="auth-btn" id="auth-btn" onclick="handleAuthButtonClick()" title="เข้าสู่ระบบหรือออกจากระบบ">
+          <span id="auth-btn-icon">🔐</span>
+          <span id="auth-btn-text">เข้าสู่ระบบแอดมิน</span>
+        </button>
+
+        <!-- Theme Switcher Button -->
+        <button class="theme-toggle-btn" onclick="openThemeModal()" title="เปลี่ยนธีมและโหมดสี">
+          <span id="theme-btn-icon">☀️</span>
+          <span id="theme-btn-name">ธีม: Emerald Mint</span>
+          <span class="theme-color-indicator" id="theme-btn-dot" style="background: #0d9488;"></span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Print Header Only -->
+  <div class="print-only" style="padding: 1.5rem; border-bottom: 2px solid #0f766e; text-align: center;">
+    <h2 style="font-size: 1.5rem; margin-bottom: 4px;">รายงานสถิติการรับแจ้งและการบริจาคอวัยวะและดวงตา (Potential Donor)</h2>
+    <p id="print-period-subtitle" style="font-size: 1rem; color: #475569;">ศูนย์รับบริจาคอวัยวะและดวงตา | ข้อมูลประจำปีงบประมาณ ต.ค. 68 - ก.ย. 69</p>
+  </div>
+
+  <div class="app-layout">
+    <!-- Left Collapsible Sidebar -->
+    <aside class="app-sidebar no-print" id="app-sidebar">
+      <div class="sidebar-header">
+        <span>📌 เมนูหลัก</span>
+        <button class="sidebar-close-btn" onclick="toggleSidebar()" title="ซ่อนแถบเมนู">&times;</button>
+      </div>
+
+      <div class="sidebar-action admin-only">
+        <button class="btn btn-primary sidebar-new-case-btn" id="new-case-btn" onclick="openNewCaseModal()">
+          <span>➕</span> บันทึกเคสใหม่
+        </button>
+      </div>
+
+      <nav class="sidebar-nav">
+        <button class="tab-btn active" data-tab="tab-dashboard">
+          <span>📊</span> <span>แดชบอร์ดภาพรวม</span>
+        </button>
+        <button class="tab-btn" data-tab="tab-summary-table">
+          <span>📋</span> <span>ตารางสรุปหน่วยงาน</span>
+        </button>
+        <button class="tab-btn" data-tab="tab-cases">
+          <span>📝</span> <span>ทะเบียนข้อมูลเคส</span>
+        </button>
+        <button class="tab-btn" data-tab="tab-settings">
+          <span>⚙️</span> <span>สำรอง/จัดการข้อมูล</span>
+        </button>
+      </nav>
+
+      <div id="cloud-sync-status" style="margin-top: auto; padding: 10px 12px; border-radius: 8px; background: var(--bg-subtle); border: 1px solid var(--border-color); font-size: 0.78rem; color: var(--text-muted); display: flex; align-items: center; gap: 8px;">
+        <span id="sync-dot" style="width: 9px; height: 9px; border-radius: 50%; background: #f59e0b; display: inline-block; flex-shrink: 0;"></span>
+        <span id="sync-text">กำลังเชื่อมต่อ Firebase...</span>
+      </div>
+    </aside>
+
+    <main class="main-container">
+
+    <!-- Global Filter & Search Action Bar -->
+    <div class="action-bar no-print">
+      <div class="filter-group">
+        <label for="filter-period" style="font-weight: 600; color: var(--text-muted);">📅 ช่วงเวลา:</label>
+        <div style="display: inline-flex; align-items: center; gap: 4px;">
+          <select id="filter-period" class="select-input">
+            <option value="all">ข้อมูลทั้งหมดในระบบ</option>
+          </select>
+          <button class="btn btn-secondary btn-sm admin-only" onclick="openManagePeriodsModal()" title="เพิ่ม / จัดการช่วงเวลา (ปีงบประมาณ)" style="padding: 8px 10px;">➕</button>
+        </div>
+
+        <label for="filter-dept" style="font-weight: 600; color: var(--text-muted); margin-left: 10px;">🏥 หน่วยงาน:</label>
+        <div style="display: inline-flex; align-items: center; gap: 4px;">
+          <select id="filter-dept" class="select-input">
+            <option value="all">-- ทุกหน่วยงาน --</option>
+          </select>
+          <button class="btn btn-secondary btn-sm admin-only" onclick="openManageDeptsModal()" title="เพิ่ม / จัดการรายชื่อหน่วยงาน" style="padding: 8px 10px;">➕</button>
+        </div>
+
+        <input type="text" id="filter-search" class="search-input" placeholder="🔍 ค้นหาเคส, HN, วินิจฉัย..." style="min-width: 220px;">
+      </div>
+
+      <div class="filter-group">
+        <button class="btn btn-secondary" onclick="exportMasterTableCSV()" title="ส่งออกตารางสรุป 26 หน่วยงานเป็นไฟล์ CSV / Excel">
+          <span>📥</span> ส่งออกตารางสรุป (CSV)
+        </button>
+        <button class="btn btn-secondary" onclick="exportCasesCSV()" title="ส่งออกรายการเคสทั้งหมดเป็น CSV">
+          <span>📑</span> ส่งออกรายชื่อเคส (CSV)
+        </button>
+        <button class="btn btn-secondary" onclick="window.print()" title="พิมพ์หน้ารายงาน">
+          <span>🖨️</span> พิมพ์รายงาน
+        </button>
+      </div>
+    </div>
+
+    <!-- TAB 1: Dashboard Overview -->
+    <section id="tab-dashboard" class="tab-content active">
+      
+      <!-- KPI Metric Cards Grid -->
+      <div class="kpi-grid">
+        <div class="kpi-card teal">
+          <div class="kpi-header">
+            <span>จำนวนรับแจ้งทั้งหมด</span>
+            <span class="kpi-icon">📢</span>
+          </div>
+          <div class="kpi-value" id="kpi-total-notified">0</div>
+          <div class="kpi-subtitle">เคสรับแจ้งจากทุกหน่วยงาน</div>
+        </div>
+
+        <div class="kpi-card blue">
+          <div class="kpi-header">
+            <span>เข้าเกณฑ์รับบริจาค</span>
+            <span class="kpi-icon">🎯</span>
+          </div>
+          <div class="kpi-value" id="kpi-eligible">0</div>
+          <div class="kpi-subtitle" id="kpi-sub-eligible">0% ของการรับแจ้ง</div>
+        </div>
+
+        <div class="kpi-card purple">
+          <div class="kpi-header">
+            <span>เข้าดำเนินการเจรจา</span>
+            <span class="kpi-icon">🤝</span>
+          </div>
+          <div class="kpi-value" id="kpi-approached">0</div>
+          <div class="kpi-subtitle" id="kpi-sub-approached">0% ของเคสเข้าเกณฑ์</div>
+        </div>
+
+        <div class="kpi-card amber">
+          <div class="kpi-header">
+            <span>ครอบครัวยินยอมบริจาค</span>
+            <span class="kpi-icon">✍️</span>
+          </div>
+          <div class="kpi-value" id="kpi-consented">0</div>
+          <div class="kpi-subtitle" id="kpi-sub-consented">0% ของการเจรจา</div>
+        </div>
+
+        <div class="kpi-card green">
+          <div class="kpi-header">
+            <span>จัดเก็บสำเร็จ (Donated)</span>
+            <span class="kpi-icon">💖</span>
+          </div>
+          <div class="kpi-value" id="kpi-retrieved">0</div>
+          <div class="kpi-subtitle" id="kpi-sub-retrieved">0% ของเคสยินยอม</div>
+        </div>
+
+        <div class="kpi-card blue">
+          <div class="kpi-header">
+            <span>อวัยวะ / ดวงตา ที่ได้รับ</span>
+            <span class="kpi-icon">👁️</span>
+          </div>
+          <div class="kpi-value" id="kpi-organ-eye">0 / 0</div>
+          <div class="kpi-subtitle" id="kpi-sub-organ-eye">Organ / Eye</div>
+        </div>
+      </div>
+
+      <!-- Conversion Funnel Section -->
+      <div class="chart-card" style="margin-bottom: 1.5rem;">
+        <div class="chart-header">
+          <div class="chart-title">
+            <span>🔄</span> กระบวนการประสานงานและอัตราการเปลี่ยนผ่าน (Clinical Pathway Funnel)
+          </div>
+          <span style="font-size: 0.85rem; color: #64748b;">วิเคราะห์อัตราการสูญเสียในแต่ละขั้นตอน (Drop-off Rate)</span>
+        </div>
+        <div class="funnel-container">
+          <div class="funnel-step">
+            <div class="funnel-label">1. รับแจ้ง (Notified)</div>
+            <div class="funnel-bar-wrapper">
+              <div id="funnel-notify" class="funnel-bar" style="width: 100%; background: #0f766e;">
+                <span id="funnel-notify-text">0 ราย</span>
+              </div>
+            </div>
+            <div class="funnel-rate" id="funnel-notify-rate">100%</div>
+          </div>
+
+          <div class="funnel-step">
+            <div class="funnel-label">2. เข้าเกณฑ์ (Eligible)</div>
+            <div class="funnel-bar-wrapper">
+              <div id="funnel-eligible" class="funnel-bar" style="width: 75%; background: #0284c7;">
+                <span id="funnel-eligible-text">0 ราย</span>
+              </div>
+            </div>
+            <div class="funnel-rate" id="funnel-eligible-rate">0%</div>
+          </div>
+
+          <div class="funnel-step">
+            <div class="funnel-label">3. เจรจา (Approached)</div>
+            <div class="funnel-bar-wrapper">
+              <div id="funnel-approach" class="funnel-bar" style="width: 60%; background: #8b5cf6;">
+                <span id="funnel-approach-text">0 ราย</span>
+              </div>
+            </div>
+            <div class="funnel-rate" id="funnel-approach-rate">0%</div>
+          </div>
+
+          <div class="funnel-step">
+            <div class="funnel-label">4. ยินยอม (Consented)</div>
+            <div class="funnel-bar-wrapper">
+              <div id="funnel-consent" class="funnel-bar" style="width: 45%; background: #f59e0b;">
+                <span id="funnel-consent-text">0 ราย</span>
+              </div>
+            </div>
+            <div class="funnel-rate" id="funnel-consent-rate">0%</div>
+          </div>
+
+          <div class="funnel-step">
+            <div class="funnel-label">5. จัดเก็บ (Retrieved)</div>
+            <div class="funnel-bar-wrapper">
+              <div id="funnel-retrieved" class="funnel-bar" style="width: 35%; background: #10b981;">
+                <span id="funnel-retrieved-text">0 ราย</span>
+              </div>
+            </div>
+            <div class="funnel-rate" id="funnel-retrieved-rate">0%</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Charts (Stacked Vertically so Donut chart has its own comfortable row) -->
+      <div class="charts-grid">
+        <div class="chart-card">
+          <div class="chart-header">
+            <div class="chart-title">
+              <span>🏥</span> หน่วยงานที่มีการรับแจ้งและการจัดเก็บสูงสุด (Top Departments)
+            </div>
+            <span style="font-size: 0.85rem; color: var(--text-muted);">เปรียบเทียบจำนวนรับแจ้งและการจัดเก็บสำเร็จตามหอผู้ป่วย</span>
+          </div>
+          <div class="chart-container" id="chart-departments-container">
+            <canvas id="chart-departments"></canvas>
+          </div>
+        </div>
+
+        <div class="chart-card">
+          <div class="chart-header">
+            <div class="chart-title">
+              <span>🎁</span> สัดส่วนประเภทการบริจาค (Donation Breakdown)
+            </div>
+            <span style="font-size: 0.85rem; color: var(--text-muted);">จำแนกตามสัดส่วน Organ Only, Eye Only และ Organ & Eye</span>
+          </div>
+          <div class="chart-container donut-chart-wrapper" id="chart-donations-container">
+            <canvas id="chart-donation-types"></canvas>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- TAB 2: Department Summary Table (26 Units) -->
+    <section id="tab-summary-table" class="tab-content">
+      <div class="table-card">
+        <div class="table-header-bar">
+          <div class="table-header-title" id="master-table-title">
+            <span>📋</span> ตารางสรุปข้อมูล Potential Donor จำแนกตามหน่วยงาน (<span id="master-table-period-title">ปีงบประมาณ 2569 (ต.ค. 68 - ก.ย. 69)</span>)
+          </div>
+          <div>
+            <button class="btn btn-primary btn-sm" onclick="exportMasterTableCSV()">
+              <span>📥</span> Export ตารางนี้เป็น Excel (CSV)
+            </button>
+          </div>
+        </div>
+
+        <div class="table-responsive">
+          <table class="master-table">
+            <thead>
+              <tr>
+                <th rowspan="2" class="header-group-report" id="master-table-period-cell">ตค68-กย69<br>หน่วยงาน</th>
+                <th rowspan="2" style="background:#f1f5f9; color:#1e293b;">จำนวน<br>(ราย)</th>
+                <th colspan="2" class="group-inform">รับแจ้ง</th>
+                <th colspan="2" class="group-status">status</th>
+                <th colspan="2" class="group-assess">ผลการประเมิน</th>
+                <th colspan="2" class="group-action">การดำเนินการ</th>
+                <th colspan="2" class="group-consent">ผลการเจรจา</th>
+                <th colspan="2" class="group-summary">สรุป</th>
+                <th colspan="3" class="group-donation">Donation</th>
+              </tr>
+              <tr>
+                <!-- รับแจ้ง -->
+                <th class="group-inform">GCS 2T</th>
+                <th class="group-inform">cardiac Dead</th>
+                <!-- status -->
+                <th class="group-status">Potential organ donor</th>
+                <th class="group-status">Potential eye donor</th>
+                <!-- ผลการประเมิน -->
+                <th class="group-assess">เข้าเกณฑ์รับบริจาค</th>
+                <th class="group-assess">ไม่เข้าเกณฑ์บริจาค</th>
+                <!-- การดำเนินการ -->
+                <th class="group-action">เจรจา</th>
+                <th class="group-action">ไม่ได้เจรจา</th>
+                <!-- ผลการเจรจา -->
+                <th class="group-consent">ยินยอม</th>
+                <th class="group-consent">ไม่ยินยอม</th>
+                <!-- สรุป -->
+                <th class="group-summary">จัดเก็บ</th>
+                <th class="group-summary">ไม่ได้จัดเก็บ</th>
+                <!-- Donation -->
+                <th class="group-donation">Organ</th>
+                <th class="group-donation">Eye</th>
+                <th class="group-donation">Organ & Eye</th>
+              </tr>
+            </thead>
+            <tbody id="master-table-body">
+              <!-- Populated dynamically by app.js -->
+            </tbody>
+            <tfoot id="master-table-foot">
+              <!-- Total row calculated dynamically -->
+            </tfoot>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: Case Registry & Data Management -->
+    <section id="tab-cases" class="tab-content">
+      <div class="table-card">
+        <div class="table-header-bar">
+          <div>
+            <div class="table-header-title">📝 ทะเบียนเคสรับแจ้ง Potential Donor รายเคส</div>
+            <span id="case-count-display" style="font-size: 0.8rem; color: #64748b;">กำลังโหลดข้อมูล...</span>
+          </div>
+          <div style="display: flex; gap: 8px;">
+            <button class="btn btn-primary admin-only" onclick="openNewCaseModal()">
+              <span>➕</span> บันทึกเคสใหม่
+            </button>
+            <button class="btn btn-secondary" onclick="exportCasesCSV()">
+              <span>📥</span> ส่งออก CSV
+            </button>
+          </div>
+        </div>
+
+        <div class="table-responsive">
+          <table class="case-table">
+            <thead>
+              <tr>
+                <th style="width: 40px;">#</th>
+                <th>รหัสเคส / วันเวลา</th>
+                <th>หน่วยงาน / ผู้ป่วย</th>
+                <th>ประเภทรับแจ้ง</th>
+                <th>Potential Status</th>
+                <th>ผลประเมิน</th>
+                <th>การเจรจา</th>
+                <th>ผลเจรจา</th>
+                <th>สรุปจัดเก็บ</th>
+                <th style="width: 130px;">จัดการ</th>
+              </tr>
+            </thead>
+            <tbody id="case-table-body">
+              <!-- Populated dynamically by app.js -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: Backup & Settings -->
+    <section id="tab-settings" class="tab-content">
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1.5rem;">
+        
+        <!-- Role Status Notice Banner in Tab 4 -->
+        <div class="viewer-only" style="grid-column: 1 / -1;">
+          <div class="locked-card-banner">
+            <div style="font-size: 24px;">🔒</div>
+            <div>
+              <strong style="color: var(--text-main); font-size: 1rem;">คุณกำลังอยู่ใน "โหมดผู้ชม" (ดูอย่างเดียว)</strong>
+              <p style="color: var(--text-muted); font-size: 0.85rem; margin-top: 4px;">
+                ท่านสามารถดูข้อมูล สถิติ และส่งออกไฟล์สำรองได้ แต่การแก้ไขเคส นำเข้าข้อมูล รีเซ็ต หรือล้างข้อมูล จะต้องเข้าสู่ระบบแอดมินก่อน
+              </p>
+            </div>
+            <button class="btn btn-primary btn-sm" onclick="openAdminLoginModal()" style="margin-top: 6px;">
+              <span>🔐</span> เข้าสู่ระบบแอดมินเพื่อจัดการข้อมูล
+            </button>
+          </div>
+        </div>
+
+        <div class="admin-only" style="grid-column: 1 / -1;">
+          <div style="background: rgba(16, 185, 129, 0.1); border: 1px solid var(--success); border-radius: var(--radius-md); padding: 1rem 1.25rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+            <div style="display: flex; align-items: center; gap: 10px;">
+              <span style="font-size: 24px;">👑</span>
+              <div>
+                <strong style="color: #065f46; font-size: 0.95rem;">คุณกำลังเข้าสู่ระบบใน "โหมดแอดมิน" (ผู้ดูแลระบบ)</strong>
+                <p style="color: #047857; font-size: 0.82rem;">มีสิทธิ์สมบูรณ์ในการลงข้อมูลใหม่ แก้ไข ลบ นำเข้า และปรับตั้งค่าระบบ</p>
+              </div>
+            </div>
+            <button class="auth-btn logout" onclick="logoutAdmin()">
+              <span>🚪</span> ออกจากระบบแอดมิน
+            </button>
+          </div>
+        </div>
+
+        <!-- Theme & Appearance Customization Card -->
+        <div class="chart-card" style="grid-column: 1 / -1;">
+          <div class="chart-header">
+            <div class="chart-title">🎨 ปรับแต่งธีมและการแสดงผล (Theme & Appearance)</div>
+            <span style="font-size: 0.85rem; color: var(--text-muted);">เลือกโหมดสว่าง/มืด และชุดสีสันสดใส น่ารักๆ ได้ตามชอบ</span>
+          </div>
+          
+          <div class="theme-options-section">
+            <div class="theme-section-heading">☀️ โหมดการแสดงผล (Display Mode)</div>
+            <div class="mode-selector-grid">
+              <button class="mode-card-btn" data-mode="light" onclick="setThemeMode('light')">
+                <span class="mode-card-icon">☀️</span>
+                <span class="mode-card-title">สว่าง (Light)</span>
+                <span class="mode-card-desc">โทนสว่าง อ่านง่าย สบายตา</span>
+              </button>
+              <button class="mode-card-btn" data-mode="dark" onclick="setThemeMode('dark')">
+                <span class="mode-card-icon">🌙</span>
+                <span class="mode-card-title">มืด (Dark)</span>
+                <span class="mode-card-desc">โทนมืด ถนอมสายตาเวลากลางคืน</span>
+              </button>
+              <button class="mode-card-btn" data-mode="auto" onclick="setThemeMode('auto')">
+                <span class="mode-card-icon">💻</span>
+                <span class="mode-card-title">อัตโนมัติ (Auto)</span>
+                <span class="mode-card-desc">ปรับตามการตั้งค่าของอุปกรณ์</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="theme-options-section" style="margin-bottom: 0;">
+            <div class="theme-section-heading">🌈 ชุดสีธีมน่ารักสดใส (Cute Color Palettes)</div>
+            <div class="palette-swatches-grid">
+              <button class="palette-swatch-btn" data-palette="mint" onclick="setThemePalette('mint')">
+                <span class="palette-swatch-circle" style="background: #0d9488;"></span>
+                <span class="palette-swatch-name">🌿 มินต์สดชื่น</span>
+                <span class="palette-swatch-sub">Emerald Mint</span>
+              </button>
+              <button class="palette-swatch-btn" data-palette="sakura" onclick="setThemePalette('sakura')">
+                <span class="palette-swatch-circle" style="background: #f43f5e;"></span>
+                <span class="palette-swatch-name">🌸 ซากุระหวาน</span>
+                <span class="palette-swatch-sub">Sakura Sweet</span>
+              </button>
+              <button class="palette-swatch-btn" data-palette="lavender" onclick="setThemePalette('lavender')">
+                <span class="palette-swatch-circle" style="background: #8b5cf6;"></span>
+                <span class="palette-swatch-name">💜 ลาเวนเดอร์</span>
+                <span class="palette-swatch-sub">Lavender Dream</span>
+              </button>
+              <button class="palette-swatch-btn" data-palette="ocean" onclick="setThemePalette('ocean')">
+                <span class="palette-swatch-circle" style="background: #0284c7;"></span>
+                <span class="palette-swatch-name">🌊 โอเชียนบลู</span>
+                <span class="palette-swatch-sub">Ocean Blue</span>
+              </button>
+              <button class="palette-swatch-btn" data-palette="peach" onclick="setThemePalette('peach')">
+                <span class="palette-swatch-circle" style="background: #f97316;"></span>
+                <span class="palette-swatch-name">🍑 พีชซันเซ็ต</span>
+                <span class="palette-swatch-sub">Peach Sunset</span>
+              </button>
+              <button class="palette-swatch-btn" data-palette="lemon" onclick="setThemePalette('lemon')">
+                <span class="palette-swatch-circle" style="background: #eab308;"></span>
+                <span class="palette-swatch-name">🍋 เลมอนสดใส</span>
+                <span class="palette-swatch-sub">Lemon Sunshine</span>
+              </button>
+              <button class="palette-swatch-btn" data-palette="bubblegum" onclick="setThemePalette('bubblegum')">
+                <span class="palette-swatch-circle" style="background: linear-gradient(135deg, #ec4899, #06b6d4);"></span>
+                <span class="palette-swatch-name">🍬 บับเบิ้ลกัม</span>
+                <span class="palette-swatch-sub">Bubble Gum</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Backup & Restore Card -->
+        <div class="chart-card">
+          <div class="chart-header">
+            <div class="chart-title">💾 สำรองข้อมูลและกู้คืน (Backup & Restore)</div>
+          </div>
+          <p style="color: var(--text-muted); margin-bottom: 1rem; font-size: 0.9rem;">
+            ข้อมูลเคสถูกบันทึกไว้ใน Browser (LocalStorage) อัตโนมัติ สามารถดาวน์โหลดไฟล์ JSON สำรองเก็บไว้ หรือนำไปเปิดบนคอมพิวเตอร์เครื่องอื่นได้
+          </p>
+          <div style="display: flex; flex-direction: column; gap: 10px;">
+            <button class="btn btn-primary" onclick="exportBackupJSON()">
+              <span>💾</span> ดาวน์โหลดไฟล์สำรองข้อมูล (Backup JSON)
+            </button>
+
+            <!-- Admin Only: Restore File -->
+            <div class="admin-only" style="margin-top: 10px; border-top: 1px dashed var(--border-color); padding-top: 10px;">
+              <label class="form-label" style="font-weight: 700;">📂 นำเข้าไฟล์สำรองข้อมูล (Restore JSON):</label>
+              <input type="file" id="import-json-file" accept=".json" class="search-input" style="width: 100%; margin-top: 4px;" onchange="handleImportJSON(event)">
+              <small style="color: var(--text-muted); font-size: 0.75rem;">ข้อมูลที่นำเข้าจะเขียนทับข้อมูลปัจจุบัน</small>
+            </div>
+            
+            <div class="viewer-only" style="margin-top: 10px; font-size: 0.8rem; color: var(--text-muted); background: var(--bg-subtle); padding: 8px 12px; border-radius: 6px;">
+              🔒 <em>การกู้คืนไฟล์สำรอง (Restore) สงวนสิทธิ์สำหรับแอดมินเท่านั้น</em>
+            </div>
+          </div>
+        </div>
+
+        <!-- Dataset Reset Card (Admin Only) -->
+        <div class="chart-card admin-only">
+          <div class="chart-header">
+            <div class="chart-title">🔄 จัดการชุดข้อมูลระบบ</div>
+          </div>
+          <p style="color: var(--text-muted); margin-bottom: 1rem; font-size: 0.9rem;">
+            คุณสามารถโหลดชุดข้อมูลตัวอย่างสำหรับการสาธิต หรือล้างข้อมูลทั้งหมดเพื่อเริ่มลงข้อมูลของโรงพยาบาลจริงตั้งแต่เริ่มต้น
+          </p>
+          <div style="display: flex; flex-direction: column; gap: 12px;">
+            <button class="btn btn-secondary" onclick="loadSampleData()">
+              <span>🔄</span> รีเซ็ตและโหลดข้อมูลตัวอย่าง (12 เคสสาธิต)
+            </button>
+
+            <button class="btn btn-danger" onclick="clearAllData()">
+              <span>🗑️</span> ล้างข้อมูลทั้งหมดในระบบ (เริ่มฐานข้อมูลว่าง)
+            </button>
+          </div>
+        </div>
+
+        <!-- Manage Periods & Departments Card (Admin Only) -->
+        <div class="chart-card admin-only">
+          <div class="chart-header">
+            <div class="chart-title">🗂️ จัดการช่วงเวลาและหน่วยงาน</div>
+          </div>
+          <p style="color: var(--text-muted); margin-bottom: 1rem; font-size: 0.9rem;">
+            เพิ่ม/ลบช่วงเวลาปีงบประมาณ (เช่น ปีงบประมาณ 2570) และเพิ่ม/ลบรายชื่อหน่วยงาน/หอผู้ป่วยในโรงพยาบาล
+          </p>
+          <div style="display: flex; flex-direction: column; gap: 12px;">
+            <button class="btn btn-primary" onclick="openManagePeriodsModal()">
+              <span>📅</span> จัดการช่วงเวลา / ปีงบประมาณ
+            </button>
+            <button class="btn btn-secondary" onclick="openManageDeptsModal()">
+              <span>🏥</span> จัดการรายชื่อหน่วยงาน (<span id="settings-dept-count">26</span> หน่วยงาน)
+            </button>
+          </div>
+        </div>
+
+        <!-- Change Admin Password Card (Admin Only) -->
+        <div class="chart-card admin-only">
+          <div class="chart-header">
+            <div class="chart-title">🔑 เปลี่ยนรหัสผ่านแอดมิน (Admin Password)</div>
+          </div>
+          <form id="change-pwd-form" onsubmit="handleChangeAdminPassword(event)" style="display: flex; flex-direction: column; gap: 10px;">
+            <div class="form-group">
+              <label class="form-label required" for="pwd-current">รหัสผ่านปัจจุบัน</label>
+              <input type="password" id="pwd-current" class="search-input" required placeholder="รหัสผ่านปัจจุบัน...">
+            </div>
+            <div class="form-group">
+              <label class="form-label required" for="pwd-new">รหัสผ่านใหม่</label>
+              <input type="password" id="pwd-new" class="search-input" required placeholder="อย่างน้อย 4 ตัวอักษร...">
+            </div>
+            <div class="form-group">
+              <label class="form-label required" for="pwd-confirm">ยืนยันรหัสผ่านใหม่</label>
+              <input type="password" id="pwd-confirm" class="search-input" required placeholder="กรอกรหัสผ่านใหม่อีกครั้ง...">
+            </div>
+            <button type="submit" class="btn btn-primary" style="margin-top: 6px;">
+              <span>💾</span> บันทึกรหัสผ่านใหม่
+            </button>
+          </form>
+        </div>
+
+      </div>
+    </section>
+
+    </main>
+  </div><!-- /.app-layout -->
+
+  <!-- MODAL: Case Form (New / Edit) -->
+  <div id="case-modal" class="modal-overlay">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="case-modal-title" class="modal-title">➕ บันทึกข้อมูลเคส Potential Donor ใหม่</h2>
+        <button class="modal-close" onclick="closeModal()">&times;</button>
+      </div>
+
+      <form id="case-form" class="modal-body">
+        
+        <!-- Section 1: การรับแจ้งและข้อมูลผู้ป่วย -->
+        <div class="form-section">
+          <div class="form-section-title">
+            <span>1️⃣</span> ข้อมูลการรับแจ้งและหน่วยงาน
+          </div>
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label required" for="form-id">รหัสเคส</label>
+              <input type="text" id="form-id" class="search-input" required readonly style="background:#f1f5f9;">
+            </div>
+
+            <div class="form-group">
+              <label class="form-label required" for="form-date">วันที่รับแจ้ง</label>
+              <input type="date" id="form-date" class="date-input" required>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="form-time">เวลารับแจ้ง</label>
+              <input type="time" id="form-time" class="search-input">
+            </div>
+
+            <div class="form-group">
+              <label class="form-label required" for="form-dept">หน่วยงาน / หอผู้ป่วย</label>
+              <select id="form-dept" class="select-input" required>
+                <!-- 26 Departments populated dynamically -->
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="form-hn">HN ผู้ป่วย</label>
+              <input type="text" id="form-hn" class="search-input" placeholder="เช่น 68xxxxx">
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="form-name">ชื่อ-นามสกุล (หรือนามสมมุติ)</label>
+              <input type="text" id="form-name" class="search-input" placeholder="ชื่อผู้ป่วย">
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="form-age">อายุ (ปี)</label>
+              <input type="number" id="form-age" class="search-input" min="0" max="120" placeholder="อายุ">
+            </div>
+
+            <div class="form-group">
+              <label class="form-label" for="form-gender">เพศ</label>
+              <select id="form-gender" class="select-input">
+                <option value="ชาย">ชาย</option>
+                <option value="หญิง">หญิง</option>
+              </select>
+            </div>
+
+            <div class="form-group col-span-2">
+              <label class="form-label" for="form-diagnosis">การวินิจฉัยโรค (Diagnosis / สาเหตุ)</label>
+              <input type="text" id="form-diagnosis" class="search-input" placeholder="เช่น Severe TBI, Massive ICH, Cardiac arrest">
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 2: ประเภทรับแจ้ง & Potential Status -->
+        <div class="form-section">
+          <div class="form-section-title">
+            <span>2️⃣</span> ประเภทการรับแจ้ง & ศักยภาพการเป็นผู้บริจาค (Status)
+          </div>
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label required">ประเภทการรับแจ้ง</label>
+              <div class="radio-group">
+                <label class="radio-label">
+                  <input type="radio" name="notifyType" value="GCS 2T" checked>
+                  <strong>GCS 2T</strong> (สงสัยสมองตาย)
+                </label>
+                <label class="radio-label">
+                  <input type="radio" name="notifyType" value="cardiac Dead">
+                  <strong>cardiac Dead</strong> (หัวใจหยุดเต้น)
+                </label>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">ศักยภาพการบริจาค (Status)</label>
+              <div class="checkbox-group">
+                <label class="checkbox-label">
+                  <input type="checkbox" id="form-potential-organ" checked>
+                  Potential organ donor (อวัยวะ)
+                </label>
+                <label class="checkbox-label">
+                  <input type="checkbox" id="form-potential-eye" checked>
+                  Potential eye donor (ดวงตา)
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 3: ผลการประเมิน -->
+        <div class="form-section">
+          <div class="form-section-title">
+            <span>3️⃣</span> ผลการประเมินทางการแพทย์ (Assessment)
+          </div>
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label required">ผลการประเมิน</label>
+              <div class="radio-group">
+                <label class="radio-label">
+                  <input type="radio" name="assessment" value="เข้าเกณฑ์รับบริจาค" checked onchange="handleAssessmentChange()">
+                  <span style="color: #059669; font-weight: 700;">เข้าเกณฑ์รับบริจาค</span>
+                </label>
+                <label class="radio-label">
+                  <input type="radio" name="assessment" value="ไม่เข้าเกณฑ์บริจาค" onchange="handleAssessmentChange()">
+                  <span style="color: #dc2626; font-weight: 700;">ไม่เข้าเกณฑ์บริจาค</span>
+                </label>
+              </div>
+            </div>
+
+            <div class="form-group col-span-2" id="ineligible-reason-wrapper" style="display: none;">
+              <label class="form-label" for="form-ineligible-reason">ระบุเหตุผลที่ไม่เข้าเกณฑ์บริจาค</label>
+              <input type="text" id="form-ineligible-reason" class="search-input" placeholder="เช่น Severe sepsis, มะเร็งระยะแพร่กระจาย, ติดเชื้อ HIV, อายุเกินเกณฑ์ ฯลฯ">
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 4: การดำเนินการเจรจา -->
+        <div class="form-section">
+          <div class="form-section-title">
+            <span>4️⃣</span> การดำเนินการเจรจากับครอบครัวผู้ป่วย
+          </div>
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label required">การดำเนินการ</label>
+              <div class="radio-group">
+                <label class="radio-label">
+                  <input type="radio" name="action" value="เจรจา" checked onchange="handleActionChange()">
+                  <span style="color: #0284c7; font-weight: 700;">เจรจา</span>
+                </label>
+                <label class="radio-label">
+                  <input type="radio" name="action" value="ไม่ได้เจรจา" onchange="handleActionChange()">
+                  <span style="color: #64748b; font-weight: 700;">ไม่ได้เจรจา</span>
+                </label>
+              </div>
+            </div>
+
+            <div class="form-group col-span-2" id="not-action-reason-wrapper" style="display: none;">
+              <label class="form-label" for="form-not-action-reason">ระบุเหตุผลที่ไม่ได้เจรจา</label>
+              <input type="text" id="form-not-action-reason" class="search-input" placeholder="เช่น ญาติปฏิเสธตั้งแต่แรก/ไม่พร้อมคุย, เสียชีวิตกะทันหันก่อนเจรจา, ติดต่อญาติไม่ได้">
+            </div>
+          </div>
+
+          <div id="negotiation-section" style="margin-top: 15px; border-top: 1px dashed #cbd5e1; padding-top: 12px;">
+            <div class="form-grid">
+              <div class="form-group">
+                <label class="form-label required">ผลการเจรจา</label>
+                <div class="radio-group">
+                  <label class="radio-label">
+                    <input type="radio" name="negotiation" value="ยินยอม" checked onchange="handleNegotiationChange()">
+                    <span style="color: #059669; font-weight: 700;">ยินยอม</span>
+                  </label>
+                  <label class="radio-label">
+                    <input type="radio" name="negotiation" value="ไม่ยินยอม" onchange="handleNegotiationChange()">
+                    <span style="color: #dc2626; font-weight: 700;">ไม่ยินยอม</span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="form-group col-span-2" id="refusal-reason-wrapper" style="display: none;">
+                <label class="form-label" for="form-refusal-reason">ระบุเหตุผลที่ไม่ยินยอม</label>
+                <input type="text" id="form-refusal-reason" class="search-input" placeholder="เช่น ความเชื่อทางศาสนา, ญาติเห็นไม่ตรงกัน, ผู้ป่วยสั่งเสียไว้ไม่ให้บริจาค">
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 5: สรุปและการจัดเก็บ (Donation Outcome) -->
+        <div class="form-section" id="summary-section">
+          <div class="form-section-title">
+            <span>5️⃣</span> สรุปผลการจัดเก็บและประเภทการบริจาค (Donation)
+          </div>
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label required">สรุปผลการจัดเก็บ</label>
+              <div class="radio-group">
+                <label class="radio-label">
+                  <input type="radio" name="summary" value="จัดเก็บ" checked onchange="handleSummaryChange()">
+                  <span style="color: #059669; font-weight: 700;">จัดเก็บสำเร็จ</span>
+                </label>
+                <label class="radio-label">
+                  <input type="radio" name="summary" value="ไม่ได้จัดเก็บ" onchange="handleSummaryChange()">
+                  <span style="color: #dc2626; font-weight: 700;">ไม่ได้จัดเก็บ</span>
+                </label>
+              </div>
+            </div>
+
+            <div class="form-group col-span-2" id="not-retrieve-reason-wrapper" style="display: none;">
+              <label class="form-label" for="form-not-retrieve-reason">ระบุเหตุผลที่ไม่ได้จัดเก็บ</label>
+              <input type="text" id="form-not-retrieve-reason" class="search-input" placeholder="เช่น เสียชีวิตก่อนเข้าห้องผ่าตัด, ผลตรวจไวรัสไม่ผ่าน, ญาติเปลี่ยนใจ">
+            </div>
+
+            <div class="form-group col-span-2" id="donation-type-wrapper">
+              <label class="form-label required" for="form-donation-type">ประเภทการบริจาค (Donation Type)</label>
+              <select id="form-donation-type" class="select-input" style="max-width: 320px; font-weight: 700;">
+                <option value="Organ & Eye">Organ & Eye (อวัยวะและดวงตา)</option>
+                <option value="Organ">Organ (อวัยวะเท่านั้น)</option>
+                <option value="Eye">Eye (ดวงตาเท่านั้น)</option>
+              </select>
+
+              <div style="margin-top: 10px;">
+                <label class="form-label">รายการอวัยวะ/เนื้อเยื่อที่จัดเก็บได้จริง:</label>
+                <div class="checkbox-group" style="margin-top: 4px;">
+                  <label class="checkbox-label"><input type="checkbox" name="organsDetail" value="ไตซ้าย" checked> ไตซ้าย</label>
+                  <label class="checkbox-label"><input type="checkbox" name="organsDetail" value="ไตขวา" checked> ไตขวา</label>
+                  <label class="checkbox-label"><input type="checkbox" name="organsDetail" value="ตับ" checked> ตับ</label>
+                  <label class="checkbox-label"><input type="checkbox" name="organsDetail" value="หัวใจ"> หัวใจ</label>
+                  <label class="checkbox-label"><input type="checkbox" name="organsDetail" value="ปอด"> ปอด</label>
+                  <label class="checkbox-label"><input type="checkbox" name="organsDetail" value="ดวงตาซ้าย" checked> ดวงตาซ้าย</label>
+                  <label class="checkbox-label"><input type="checkbox" name="organsDetail" value="ดวงตาขวา" checked> ดวงตาขวา</label>
+                </div>
+              </div>
+            </div>
+
+            <div class="form-group col-span-2">
+              <label class="form-label" for="form-notes">บันทึกข้อความเพิ่มเติม (Notes)</label>
+              <input type="text" id="form-notes" class="search-input" placeholder="รายละเอียดหรือข้อมูลสำคัญอื่นๆ เพิ่มเติม">
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="closeModal()">ยกเลิก</button>
+          <button type="submit" class="btn btn-primary">💾 บันทึกข้อมูลเคส</button>
+        </div>
+
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Case Details Viewer -->
+  <div id="detail-modal" class="modal-overlay">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 class="modal-title">📄 รายละเอียดเคส Potential Donor</h2>
+        <button class="modal-close" onclick="closeModal()">&times;</button>
+      </div>
+      <div id="detail-modal-body" class="modal-body">
+        <!-- Injected dynamically -->
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="closeModal()">ปิดหน้าต่าง</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Theme & Appearance Chooser -->
+  <div id="theme-modal" class="modal-overlay">
+    <div class="modal-card theme-modal-card">
+      <div class="modal-header">
+        <h2 class="modal-title">🎨 ปรับแต่งธีมและโหมดสีสัน</h2>
+        <button class="modal-close" onclick="closeThemeModal()">&times;</button>
+      </div>
+      <div class="modal-body">
+        
+        <div class="theme-options-section">
+          <div class="theme-section-heading">☀️ โหมดการแสดงผล (Display Mode)</div>
+          <div class="mode-selector-grid">
+            <button class="mode-card-btn" data-mode="light" onclick="setThemeMode('light')">
+              <span class="mode-card-icon">☀️</span>
+              <span class="mode-card-title">สว่าง (Light)</span>
+              <span class="mode-card-desc">โทนสว่าง อ่านง่าย สบายตา</span>
+            </button>
+            <button class="mode-card-btn" data-mode="dark" onclick="setThemeMode('dark')">
+              <span class="mode-card-icon">🌙</span>
+              <span class="mode-card-title">มืด (Dark)</span>
+              <span class="mode-card-desc">โทนมืด ถนอมสายตา</span>
+            </button>
+            <button class="mode-card-btn" data-mode="auto" onclick="setThemeMode('auto')">
+              <span class="mode-card-icon">💻</span>
+              <span class="mode-card-title">อัตโนมัติ (Auto)</span>
+              <span class="mode-card-desc">ตามระบบอุปกรณ์</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="theme-options-section" style="margin-bottom: 0;">
+          <div class="theme-section-heading">🌈 ชุดสีธีมน่ารักสดใส (Cute Color Palettes)</div>
+          <div class="palette-swatches-grid">
+            <button class="palette-swatch-btn" data-palette="mint" onclick="setThemePalette('mint')">
+              <span class="palette-swatch-circle" style="background: #0d9488;"></span>
+              <span class="palette-swatch-name">🌿 มินต์สดชื่น</span>
+              <span class="palette-swatch-sub">Emerald Mint</span>
+            </button>
+            <button class="palette-swatch-btn" data-palette="sakura" onclick="setThemePalette('sakura')">
+              <span class="palette-swatch-circle" style="background: #f43f5e;"></span>
+              <span class="palette-swatch-name">🌸 ซากุระหวาน</span>
+              <span class="palette-swatch-sub">Sakura Sweet</span>
+            </button>
+            <button class="palette-swatch-btn" data-palette="lavender" onclick="setThemePalette('lavender')">
+              <span class="palette-swatch-circle" style="background: #8b5cf6;"></span>
+              <span class="palette-swatch-name">💜 ลาเวนเดอร์</span>
+              <span class="palette-swatch-sub">Lavender Dream</span>
+            </button>
+            <button class="palette-swatch-btn" data-palette="ocean" onclick="setThemePalette('ocean')">
+              <span class="palette-swatch-circle" style="background: #0284c7;"></span>
+              <span class="palette-swatch-name">🌊 โอเชียนบลู</span>
+              <span class="palette-swatch-sub">Ocean Blue</span>
+            </button>
+            <button class="palette-swatch-btn" data-palette="peach" onclick="setThemePalette('peach')">
+              <span class="palette-swatch-circle" style="background: #f97316;"></span>
+              <span class="palette-swatch-name">🍑 พีชซันเซ็ต</span>
+              <span class="palette-swatch-sub">Peach Sunset</span>
+            </button>
+            <button class="palette-swatch-btn" data-palette="lemon" onclick="setThemePalette('lemon')">
+              <span class="palette-swatch-circle" style="background: #eab308;"></span>
+              <span class="palette-swatch-name">🍋 เลมอนสดใส</span>
+              <span class="palette-swatch-sub">Lemon Sunshine</span>
+            </button>
+            <button class="palette-swatch-btn" data-palette="bubblegum" onclick="setThemePalette('bubblegum')">
+              <span class="palette-swatch-circle" style="background: linear-gradient(135deg, #ec4899, #06b6d4);"></span>
+              <span class="palette-swatch-name">🍬 บับเบิ้ลกัม</span>
+              <span class="palette-swatch-sub">Bubble Gum</span>
+            </button>
+          </div>
+        </div>
+
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-primary" onclick="closeThemeModal()">ตกลง</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Admin Login -->
+  <div id="admin-login-modal" class="modal-overlay">
+    <div class="modal-card" style="max-width: 440px;">
+      <div class="modal-header">
+        <h2 class="modal-title">🔐 เข้าสู่ระบบแอดมิน (Admin Login)</h2>
+        <button class="modal-close" onclick="closeAdminLoginModal()">&times;</button>
+      </div>
+      <form id="admin-login-form" onsubmit="handleAdminLogin(event)" class="modal-body">
+        <div style="text-align: center; margin-bottom: 1.25rem;">
+          <div style="width: 56px; height: 56px; border-radius: 50%; background: var(--primary-light); color: var(--primary); font-size: 28px; display: inline-flex; align-items: center; justify-content: center; margin-bottom: 8px;">
+            👑
+          </div>
+          <h3 style="font-size: 1.1rem; font-weight: 700; color: var(--text-main);">ยืนยันสิทธิ์ผู้ดูแลระบบ</h3>
+          <p style="font-size: 0.85rem; color: var(--text-muted);">กรอกรหัสผ่านเพื่อเข้าสู่โหมดลงข้อมูลและปรับแต่งระบบ</p>
+        </div>
+
+        <div id="admin-login-error" style="display: none; background: var(--danger-light); color: #991b1b; padding: 10px 14px; border-radius: 6px; font-size: 0.85rem; margin-bottom: 1rem; border-left: 4px solid var(--danger);">
+        </div>
+
+        <div class="form-group" style="margin-bottom: 1rem;">
+          <label class="form-label required" for="admin-password-input">รหัสผ่านแอดมิน (Password)</label>
+          <div style="position: relative;">
+            <input type="password" id="admin-password-input" class="search-input" style="width: 100%; padding-right: 40px;" placeholder="กรอกรหัสผ่านแอดมิน..." required autocomplete="current-password">
+            <button type="button" onclick="togglePasswordVisibility('admin-password-input')" style="position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: none; border: none; cursor: pointer; font-size: 1rem; color: var(--text-muted);" title="แสดง/ซ่อนรหัสผ่าน">👁️</button>
+          </div>
+          <small style="color: var(--text-muted); font-size: 0.78rem; margin-top: 4px; display: block;">
+            💡 รหัสผ่านเริ่มต้น: <strong>admin1234</strong> (เปลี่ยนได้หลังล็อกอิน)
+          </small>
+        </div>
+
+        <div class="form-group" style="margin-bottom: 1rem;">
+          <label class="checkbox-label" style="font-size: 0.85rem;">
+            <input type="checkbox" id="admin-remember-me" checked> จำการเข้าสู่ระบบในเบราว์เซอร์นี้
+          </label>
+        </div>
+
+        <div class="modal-footer" style="padding: 1rem 0 0 0; background: transparent; border-top: 1px solid var(--border-color); display: flex; justify-content: flex-end; gap: 8px;">
+          <button type="button" class="btn btn-secondary" onclick="closeAdminLoginModal()">ยกเลิก</button>
+          <button type="submit" class="btn btn-primary" style="min-width: 120px;">
+            <span>🔓</span> เข้าสู่ระบบ
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Manage Periods (Fiscal Years / Custom Ranges) -->
+  <div id="manage-periods-modal" class="modal-overlay">
+    <div class="modal-card" style="max-width: 640px;">
+      <div class="modal-header">
+        <h2 class="modal-title">📅 จัดการช่วงเวลา / ปีงบประมาณ</h2>
+        <button class="modal-close" onclick="closeManagePeriodsModal()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <form id="add-period-form" onsubmit="handleAddPeriod(event)" class="form-section" style="margin-bottom: 1.25rem;">
+          <div class="form-section-title" style="display: flex; justify-content: space-between; align-items: center;">
+            <span>➕ เพิ่มช่วงเวลาใหม่</span>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="fillNextFiscalYear()" title="เติมข้อมูลปีงบประมาณถัดไปอัตโนมัติ">
+              <span>⚡</span> เติมปีงบประมาณถัดไปอัตโนมัติ
+            </button>
+          </div>
+          <div class="form-grid">
+            <div class="form-group col-span-2">
+              <label class="form-label required" for="period-label">ชื่อช่วงเวลา (แสดงในตัวเลือก)</label>
+              <input type="text" id="period-label" class="search-input" placeholder="เช่น ปีงบประมาณ 2570 (ต.ค. 69 - ก.ย. 70)" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="period-short">ชื่อย่อหัวตาราง</label>
+              <input type="text" id="period-short" class="search-input" placeholder="เช่น ตค69-กย70">
+            </div>
+            <div class="form-group">
+              <label class="form-label required" for="period-start">วันที่เริ่มต้น</label>
+              <input type="date" id="period-start" class="date-input" required>
+            </div>
+            <div class="form-group">
+              <label class="form-label required" for="period-end">วันที่สิ้นสุด</label>
+              <input type="date" id="period-end" class="date-input" required>
+            </div>
+          </div>
+          <div style="margin-top: 12px; display: flex; justify-content: flex-end;">
+            <button type="submit" class="btn btn-primary btn-sm">
+              <span>➕</span> เพิ่มช่วงเวลานี้
+            </button>
+          </div>
+        </form>
+
+        <div>
+          <div style="font-weight: 700; margin-bottom: 8px; color: var(--text-main);">📋 รายการช่วงเวลาที่มีในระบบ</div>
+          <div id="periods-list-container" style="display: flex; flex-direction: column; gap: 8px; max-height: 240px; overflow-y: auto;">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="closeManagePeriodsModal()">ปิดหน้าต่าง</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Manage Departments -->
+  <div id="manage-depts-modal" class="modal-overlay">
+    <div class="modal-card" style="max-width: 640px;">
+      <div class="modal-header">
+        <h2 class="modal-title">🏥 จัดการรายชื่อหน่วยงาน / หอผู้ป่วย</h2>
+        <button class="modal-close" onclick="closeManageDeptsModal()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <form id="add-dept-form" onsubmit="handleAddDepartment(event)" class="form-section" style="margin-bottom: 1.25rem;">
+          <div class="form-section-title">➕ เพิ่มหน่วยงานใหม่</div>
+          <div style="display: flex; gap: 8px; align-items: center;">
+            <input type="text" id="new-dept-name" class="search-input" style="flex: 1;" placeholder="ระบุชื่อหน่วยงานใหม่ เช่น ICU ศัลยกรรม 2, หอผู้ป่วยพิเศษ..." required>
+            <button type="submit" class="btn btn-primary">
+              <span>➕</span> เพิ่มหน่วยงาน
+            </button>
+          </div>
+        </form>
+
+        <div>
+          <div style="font-weight: 700; margin-bottom: 8px; color: var(--text-main);">
+            📋 รายชื่อหน่วยงานทั้งหมด (<span id="modal-dept-count">26</span> หน่วยงาน)
+          </div>
+          <div id="depts-list-container" style="display: flex; flex-wrap: wrap; gap: 8px; max-height: 260px; overflow-y: auto; padding: 4px;">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="closeManageDeptsModal()">ปิดหน้าต่าง</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Notification Toasts Container -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
