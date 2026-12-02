@@ -566,107 +566,20 @@ async function replaceAllCasesInCloud(newCases) {
   }
 }
 
-// Compute Department Summary Table Row
-function computeSummaryMatrix(filteredCases) {
-  const matrix = {};
+// Shared metric helpers for Department & Monthly summaries
+const THAI_MONTHS_SHORT = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
 
-  // Initialize with all active departments
-  departments.forEach(dept => {
-    matrix[dept] = {
-      dept: dept,
-      count: 0,
-      gcs2t: 0,
-      cardiacDead: 0,
-      potentialOrgan: 0,
-      potentialEye: 0,
-      eligible: 0,
-      ineligible: 0,
-      negotiated: 0,
-      notNegotiated: 0,
-      consented: 0,
-      notConsented: 0,
-      retrieved: 0,
-      notRetrieved: 0,
-      organOnly: 0,
-      eyeOnly: 0,
-      organAndEye: 0
-    };
-  });
+function formatThaiMonth(ym) {
+  if (!ym || ym.length < 7) return ym || "-";
+  const yearAD = parseInt(ym.slice(0, 4), 10);
+  const monthIdx = parseInt(ym.slice(5, 7), 10) - 1;
+  const thaiYearShort = String((yearAD + 543) % 100).padStart(2, "0");
+  return `${THAI_MONTHS_SHORT[monthIdx] || ym.slice(5, 7)} ${thaiYearShort}`;
+}
 
-  filteredCases.forEach(c => {
-    // Match department
-    let targetDept = departments.find(d => cleanDept(d) === cleanDept(c.dept));
-    if (!targetDept) {
-      // If a case belongs to a removed department, still show it dynamically in matrix or skip
-      targetDept = c.dept || "อื่นๆ";
-      if (!matrix[targetDept]) {
-        matrix[targetDept] = {
-          dept: targetDept,
-          count: 0, gcs2t: 0, cardiacDead: 0, potentialOrgan: 0, potentialEye: 0,
-          eligible: 0, ineligible: 0, negotiated: 0, notNegotiated: 0,
-          consented: 0, notConsented: 0, retrieved: 0, notRetrieved: 0,
-          organOnly: 0, eyeOnly: 0, organAndEye: 0
-        };
-      }
-    }
-    const row = matrix[targetDept];
-    if (!row) return;
-
-    row.count += 1;
-
-    // รับแจ้ง
-    if (c.notifyType === "GCS 2T") {
-      row.gcs2t += 1;
-    } else if (c.notifyType === "cardiac Dead" || c.notifyType === "cardiac death" || c.notifyType === "Cardiac Dead") {
-      row.cardiacDead += 1;
-    }
-
-    // Status
-    if (c.isPotentialOrgan) row.potentialOrgan += 1;
-    if (c.isPotentialEye) row.potentialEye += 1;
-
-    // ผลการประเมิน
-    if (c.assessment === "เข้าเกณฑ์รับบริจาค") {
-      row.eligible += 1;
-    } else {
-      row.ineligible += 1;
-    }
-
-    // การดำเนินการ
-    if (c.action === "เจรจา") {
-      row.negotiated += 1;
-    } else {
-      row.notNegotiated += 1;
-    }
-
-    // ผลการเจรจา
-    if (c.action === "เจรจา") {
-      if (c.negotiation === "ยินยอม") {
-        row.consented += 1;
-      } else {
-        row.notConsented += 1;
-      }
-    }
-
-    // สรุป
-    if (c.summary === "จัดเก็บ") {
-      row.retrieved += 1;
-      // Donation Type
-      if (c.donationType === "Organ & Eye") {
-        row.organAndEye += 1;
-      } else if (c.donationType === "Organ") {
-        row.organOnly += 1;
-      } else if (c.donationType === "Eye") {
-        row.eyeOnly += 1;
-      }
-    } else {
-      row.notRetrieved += 1;
-    }
-  });
-
-  // Calculate Totals row
-  const totals = {
-    dept: "รวม",
+function createEmptyMetricRow(extraProps = {}) {
+  return {
+    ...extraProps,
     count: 0,
     gcs2t: 0,
     cardiacDead: 0,
@@ -684,7 +597,38 @@ function computeSummaryMatrix(filteredCases) {
     eyeOnly: 0,
     organAndEye: 0
   };
+}
 
+function accumulateCaseMetrics(row, c) {
+  row.count += 1;
+  if (c.notifyType === "GCS 2T") {
+    row.gcs2t += 1;
+  } else if (c.notifyType === "cardiac Dead" || c.notifyType === "cardiac death" || c.notifyType === "Cardiac Dead") {
+    row.cardiacDead += 1;
+  }
+  if (c.isPotentialOrgan) row.potentialOrgan += 1;
+  if (c.isPotentialEye) row.potentialEye += 1;
+  if (c.assessment === "เข้าเกณฑ์รับบริจาค") row.eligible += 1;
+  else row.ineligible += 1;
+  if (c.action === "เจรจา") {
+    row.negotiated += 1;
+    if (c.negotiation === "ยินยอม") row.consented += 1;
+    else row.notConsented += 1;
+  } else {
+    row.notNegotiated += 1;
+  }
+  if (c.summary === "จัดเก็บ") {
+    row.retrieved += 1;
+    if (c.donationType === "Organ & Eye") row.organAndEye += 1;
+    else if (c.donationType === "Organ") row.organOnly += 1;
+    else if (c.donationType === "Eye") row.eyeOnly += 1;
+  } else {
+    row.notRetrieved += 1;
+  }
+}
+
+function sumMatrixTotals(matrix, extraProps = {}) {
+  const totals = createEmptyMetricRow(extraProps);
   Object.values(matrix).forEach(r => {
     totals.count += r.count;
     totals.gcs2t += r.gcs2t;
@@ -703,13 +647,84 @@ function computeSummaryMatrix(filteredCases) {
     totals.eyeOnly += r.eyeOnly;
     totals.organAndEye += r.organAndEye;
   });
+  return totals;
+}
 
+// Compute Department Summary Table Row
+function computeSummaryMatrix(filteredCases) {
+  const matrix = {};
+  departments.forEach(dept => {
+    matrix[dept] = createEmptyMetricRow({ dept });
+  });
+
+  filteredCases.forEach(c => {
+    let targetDept = departments.find(d => cleanDept(d) === cleanDept(c.dept));
+    if (!targetDept) {
+      targetDept = c.dept || "อื่นๆ";
+      if (!matrix[targetDept]) {
+        matrix[targetDept] = createEmptyMetricRow({ dept: targetDept });
+      }
+    }
+    accumulateCaseMetrics(matrix[targetDept], c);
+  });
+
+  const totals = sumMatrixTotals(matrix, { dept: "รวม" });
+  return { matrix, totals };
+}
+
+function getPeriodMonthKeys(periodCases = []) {
+  const activePeriod = periods.find(p => p.id === currentFilterPeriod);
+  const monthKeys = [];
+  if (activePeriod && activePeriod.startDate && activePeriod.endDate) {
+    let curYear = parseInt(activePeriod.startDate.slice(0, 4), 10);
+    let curMonth = parseInt(activePeriod.startDate.slice(5, 7), 10);
+    const endYM = activePeriod.endDate.slice(0, 7);
+    let guard = 0;
+    while (guard < 36) {
+      const ym = `${curYear}-${String(curMonth).padStart(2, "0")}`;
+      monthKeys.push(ym);
+      if (ym >= endYM) break;
+      curMonth += 1;
+      if (curMonth > 12) {
+        curMonth = 1;
+        curYear += 1;
+      }
+      guard += 1;
+    }
+  }
+  periodCases.forEach(c => {
+    if (c.date && c.date.length >= 7) {
+      const ym = c.date.slice(0, 7);
+      if (!monthKeys.includes(ym)) monthKeys.push(ym);
+    }
+  });
+  return monthKeys.sort();
+}
+
+function computeMonthlyMatrix(periodCases) {
+  const matrix = {};
+  const monthKeys = getPeriodMonthKeys(periodCases);
+  monthKeys.forEach(ym => {
+    matrix[ym] = createEmptyMetricRow({ ym, label: formatThaiMonth(ym) });
+  });
+
+  periodCases.forEach(c => {
+    if (!c.date || c.date.length < 7) return;
+    const ym = c.date.slice(0, 7);
+    if (!matrix[ym]) {
+      matrix[ym] = createEmptyMetricRow({ ym, label: formatThaiMonth(ym) });
+    }
+    accumulateCaseMetrics(matrix[ym], c);
+  });
+
+  const totals = sumMatrixTotals(matrix, { ym: "total", label: "รวมทั้งช่วงเวลา" });
   return { matrix, totals };
 }
 
 // UI State & Filters
 let currentFilterDept = "all";
 let currentFilterPeriod = "fy70"; // default to current fiscal year (2570)
+let currentFilterMonth = "all"; // 'all' or 'YYYY-MM'
 let currentSearch = "";
 
 function findPeriodForDate(dateStr) {
@@ -726,7 +741,7 @@ function getDefaultActivePeriodId() {
 }
 
 // Filter cases based on global filters
-function getFilteredCases() {
+function getFilteredCases(ignoreMonth = false) {
   return cases.filter(c => {
     // Dept filter
     if (currentFilterDept !== "all" && cleanDept(c.dept) !== cleanDept(currentFilterDept)) {
@@ -743,6 +758,13 @@ function getFilteredCases() {
         } else if (c.periodId !== periodObj.id) {
           return false;
         }
+      }
+    }
+
+    // Month filter (YYYY-MM)
+    if (!ignoreMonth && currentFilterMonth !== "all") {
+      if (!c.date || c.date.slice(0, 7) !== currentFilterMonth) {
+        return false;
       }
     }
 
@@ -831,6 +853,95 @@ function renderMasterTable() {
   renderCharts(matrix, totals, filtered);
 }
 
+// Render Monthly Summary Table
+function renderMonthlyTable() {
+  const periodCases = getFilteredCases(true);
+  const { matrix, totals } = computeMonthlyMatrix(periodCases);
+
+  const tbody = document.getElementById("monthly-table-body");
+  const tfoot = document.getElementById("monthly-table-foot");
+  if (!tbody || !tfoot) return;
+
+  tbody.innerHTML = "";
+  const formatCell = (val) => val > 0 ? `<span class="badge-count">${val}</span>` : `<span class="badge-zero">0</span>`;
+
+  Object.keys(matrix).forEach(ym => {
+    const row = matrix[ym];
+    const tr = document.createElement("tr");
+    const isSelected = currentFilterMonth === ym;
+    if (isSelected) {
+      tr.style.background = "var(--primary-light)";
+    }
+    tr.style.cursor = "pointer";
+    tr.title = `คลิกเพื่อกรองดูข้อมูลเฉพาะเดือน ${row.label}`;
+    tr.onclick = () => selectMonthById(currentFilterMonth === ym ? "all" : ym);
+
+    tr.innerHTML = `
+      <td><strong>${row.label}</strong></td>
+      <td>${row.count > 0 ? `<strong>${row.count}</strong>` : `<span class="badge-zero">0</span>`}</td>
+      <td>${formatCell(row.gcs2t)}</td>
+      <td>${formatCell(row.cardiacDead)}</td>
+      <td>${formatCell(row.potentialOrgan)}</td>
+      <td>${formatCell(row.potentialEye)}</td>
+      <td>${formatCell(row.eligible)}</td>
+      <td>${formatCell(row.ineligible)}</td>
+      <td>${formatCell(row.negotiated)}</td>
+      <td>${formatCell(row.notNegotiated)}</td>
+      <td>${formatCell(row.consented)}</td>
+      <td>${formatCell(row.notConsented)}</td>
+      <td>${formatCell(row.retrieved)}</td>
+      <td>${formatCell(row.notRetrieved)}</td>
+      <td>${formatCell(row.organOnly)}</td>
+      <td>${formatCell(row.eyeOnly)}</td>
+      <td>${formatCell(row.organAndEye)}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+
+  tfoot.innerHTML = `
+    <tr>
+      <td><strong>${totals.label}</strong></td>
+      <td><strong>${totals.count}</strong></td>
+      <td><strong>${totals.gcs2t}</strong></td>
+      <td><strong>${totals.cardiacDead}</strong></td>
+      <td><strong>${totals.potentialOrgan}</strong></td>
+      <td><strong>${totals.potentialEye}</strong></td>
+      <td><strong>${totals.eligible}</strong></td>
+      <td><strong>${totals.ineligible}</strong></td>
+      <td><strong>${totals.negotiated}</strong></td>
+      <td><strong>${totals.notNegotiated}</strong></td>
+      <td><strong>${totals.consented}</strong></td>
+      <td><strong>${totals.notConsented}</strong></td>
+      <td><strong>${totals.retrieved}</strong></td>
+      <td><strong>${totals.notRetrieved}</strong></td>
+      <td><strong>${totals.organOnly}</strong></td>
+      <td><strong>${totals.eyeOnly}</strong></td>
+      <td><strong>${totals.organAndEye}</strong></td>
+    </tr>
+  `;
+}
+
+function exportMonthlyTableCSV() {
+  const periodCases = getFilteredCases(true);
+  const { matrix, totals } = computeMonthlyMatrix(periodCases);
+  const activePeriod = periods.find(p => p.id === currentFilterPeriod);
+  const periodShort = activePeriod ? activePeriod.shortLabel : "ทั้งหมด";
+
+  let csvContent = "\uFEFF";
+  csvContent += `${periodShort} (รายเดือน),,รับแจ้ง,,status,,ผลการประเมิน,,การดำเนินการ,,ผลการเจรจา,,สรุป,,Donation,,\n`;
+  csvContent += "เดือน/ปี,จำนวน(ราย),GCS 2T,cardiac Dead,Potential organ donor,Potential eye donor,เข้าเกณฑ์รับบริจาค,ไม่เข้าเกณฑ์บริจาค,เจรจา,ไม่ได้เจรจา,ยินยอม,ไม่ยินยอม,จัดเก็บ,ไม่ได้จัดเก็บ,Organ,Eye,Organ & Eye\n";
+
+  Object.keys(matrix).forEach(ym => {
+    const r = matrix[ym];
+    csvContent += `"${r.label}",${r.count},${r.gcs2t},${r.cardiacDead},${r.potentialOrgan},${r.potentialEye},${r.eligible},${r.ineligible},${r.negotiated},${r.notNegotiated},${r.consented},${r.notConsented},${r.retrieved},${r.notRetrieved},${r.organOnly},${r.eyeOnly},${r.organAndEye}\n`;
+  });
+
+  csvContent += `"${totals.label}",${totals.count},${totals.gcs2t},${totals.cardiacDead},${totals.potentialOrgan},${totals.potentialEye},${totals.eligible},${totals.ineligible},${totals.negotiated},${totals.notNegotiated},${totals.consented},${totals.notConsented},${totals.retrieved},${totals.notRetrieved},${totals.organOnly},${totals.eyeOnly},${totals.organAndEye}\n`;
+
+  downloadFile(csvContent, `Potential_Donor_Monthly_${periodShort}.csv`, "text/csv;charset=utf-8;");
+  showToast(`ส่งออกตารางสรุปรายเดือน (${periodShort}) สำเร็จ`, "success");
+}
+
 // Update KPI Cards
 function updateDashboardKPIs(totals, totalCasesCount) {
   const elTotalNotified = document.getElementById("kpi-total-notified");
@@ -909,6 +1020,7 @@ function renderCharts(matrix, totals, cases) {
 }
 
 let deptBarChart = null;
+let monthlyTrendChart = null;
 let donationDonutChart = null;
 
 function renderChartJs(matrix, totals) {
@@ -948,6 +1060,69 @@ function renderChartJs(matrix, totals) {
             data: deptRetrieved.length ? deptRetrieved : [0],
             backgroundColor: "#10b981",
             borderRadius: 6
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: {
+            position: "top",
+            labels: { color: textColor }
+          }
+        },
+        scales: {
+          x: {
+            ticks: { color: textColor },
+            grid: { color: gridColor }
+          },
+          y: {
+            beginAtZero: true,
+            ticks: { precision: 0, color: textColor },
+            grid: { color: gridColor }
+          }
+        }
+      }
+    });
+  }
+
+  // Monthly Trend Chart (across all months in active period)
+  const ctxMonthly = document.getElementById("chart-monthly");
+  if (ctxMonthly) {
+    if (monthlyTrendChart) monthlyTrendChart.destroy();
+    const { matrix: monthlyMatrix } = computeMonthlyMatrix(getFilteredCases(true));
+    const monthRows = Object.values(monthlyMatrix);
+    const monthLabels = monthRows.map(m => m.label);
+
+    monthlyTrendChart = new Chart(ctxMonthly, {
+      type: "bar",
+      data: {
+        labels: monthLabels.length ? monthLabels : ["ไม่มีข้อมูล"],
+        datasets: [
+          {
+            label: "รับแจ้ง (ราย)",
+            data: monthRows.length ? monthRows.map(m => m.count) : [0],
+            backgroundColor: primaryColor,
+            borderRadius: 5
+          },
+          {
+            label: "เข้าเกณฑ์ (ราย)",
+            data: monthRows.length ? monthRows.map(m => m.eligible) : [0],
+            backgroundColor: "#0284c7",
+            borderRadius: 5
+          },
+          {
+            label: "ยินยอม (ราย)",
+            data: monthRows.length ? monthRows.map(m => m.consented) : [0],
+            backgroundColor: "#f59e0b",
+            borderRadius: 5
+          },
+          {
+            label: "จัดเก็บสำเร็จ (ราย)",
+            data: monthRows.length ? monthRows.map(m => m.retrieved) : [0],
+            backgroundColor: "#10b981",
+            borderRadius: 5
           }
         ]
       },
@@ -1711,6 +1886,14 @@ function setupFilterListeners() {
     });
   }
 
+  const selectMonth = document.getElementById("filter-month");
+  renderMonthDropdown();
+  if (selectMonth) {
+    selectMonth.addEventListener("change", (e) => {
+      selectMonthById(e.target.value);
+    });
+  }
+
   const formDateInput = document.getElementById("form-date");
   if (formDateInput) {
     formDateInput.addEventListener("change", () => {
@@ -2137,13 +2320,46 @@ function renderDepartmentDropdowns() {
 
 function selectPeriodById(periodId) {
   currentFilterPeriod = periodId;
+  currentFilterMonth = "all";
   const selectPeriod = document.getElementById("filter-period");
   if (selectPeriod) selectPeriod.value = periodId;
   document.querySelectorAll(".period-pill-btn").forEach(btn => {
     btn.classList.toggle("active", btn.dataset.periodId === periodId);
   });
+  renderMonthDropdown();
   updatePeriodLabels();
   renderAll();
+}
+
+function selectMonthById(ym) {
+  currentFilterMonth = ym || "all";
+  const selectMonth = document.getElementById("filter-month");
+  if (selectMonth) selectMonth.value = currentFilterMonth;
+  updatePeriodLabels();
+  renderAll();
+}
+
+function renderMonthDropdown() {
+  const selectMonth = document.getElementById("filter-month");
+  if (!selectMonth) return;
+
+  const periodCases = getFilteredCases(true);
+  const monthKeys = getPeriodMonthKeys(periodCases);
+
+  selectMonth.innerHTML = `<option value="all">-- ทุกเดือน (${monthKeys.length} เดือน) --</option>`;
+  monthKeys.forEach(ym => {
+    const opt = document.createElement("option");
+    opt.value = ym;
+    opt.innerText = formatThaiMonth(ym);
+    selectMonth.appendChild(opt);
+  });
+
+  if (currentFilterMonth === "all" || monthKeys.includes(currentFilterMonth)) {
+    selectMonth.value = currentFilterMonth;
+  } else {
+    currentFilterMonth = "all";
+    selectMonth.value = "all";
+  }
 }
 
 function renderPeriodDropdown() {
@@ -2191,21 +2407,26 @@ function renderPeriodDropdown() {
   }
 
   updatePeriodLabels();
+  renderMonthDropdown();
 }
 
 function updatePeriodLabels() {
   const activePeriod = periods.find(p => p.id === currentFilterPeriod);
   const periodTitle = activePeriod ? activePeriod.label : "ข้อมูลทั้งหมดในระบบ";
   const periodShort = activePeriod ? activePeriod.shortLabel : "ทั้งหมด";
+  const monthSuffix = currentFilterMonth !== "all" ? ` • เดือน ${formatThaiMonth(currentFilterMonth)}` : "";
 
   const masterTitleEl = document.getElementById("master-table-period-title");
-  if (masterTitleEl) masterTitleEl.innerText = periodTitle;
+  if (masterTitleEl) masterTitleEl.innerText = periodTitle + monthSuffix;
+
+  const monthlyTitleEl = document.getElementById("monthly-table-period-title");
+  if (monthlyTitleEl) monthlyTitleEl.innerText = periodTitle;
 
   const masterCellEl = document.getElementById("master-table-period-cell");
-  if (masterCellEl) masterCellEl.innerHTML = `${periodShort}<br>หน่วยงาน`;
+  if (masterCellEl) masterCellEl.innerHTML = `${currentFilterMonth !== "all" ? formatThaiMonth(currentFilterMonth) : periodShort}<br>หน่วยงาน`;
 
   const printSubEl = document.getElementById("print-period-subtitle");
-  if (printSubEl) printSubEl.innerText = `ศูนย์รับบริจาคอวัยวะและดวงตา | ${periodTitle}`;
+  if (printSubEl) printSubEl.innerText = `ศูนย์รับบริจาคอวัยวะและดวงตา | ${periodTitle}${monthSuffix}`;
 }
 
 // --- Manage Periods Modal ---
@@ -2411,7 +2632,9 @@ function deleteDepartment(index) {
 
 // Render everything
 function renderAll() {
+  renderMonthDropdown();
   renderMasterTable();
+  renderMonthlyTable();
   renderCaseTable();
 }
 

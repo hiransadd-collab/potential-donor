@@ -85,6 +85,9 @@
         <button class="tab-btn" data-tab="tab-summary-table">
           <span>📋</span> <span>ตารางสรุปหน่วยงาน</span>
         </button>
+        <button class="tab-btn" data-tab="tab-monthly">
+          <span>📅</span> <span>สรุปรายเดือน</span>
+        </button>
         <button class="tab-btn" data-tab="tab-cases">
           <span>📝</span> <span>ทะเบียนข้อมูลเคส</span>
         </button>
@@ -112,6 +115,11 @@
           </select>
           <button class="btn btn-secondary btn-sm admin-only" onclick="openManagePeriodsModal()" title="เพิ่ม / จัดการช่วงเวลา (ปีงบประมาณ)" style="padding: 8px 10px;">➕</button>
         </div>
+
+        <label for="filter-month" style="font-weight: 600; color: var(--text-muted); margin-left: 10px;">🗓️ เดือน:</label>
+        <select id="filter-month" class="select-input" title="กรองข้อมูลรายเดือน">
+          <option value="all">-- ทุกเดือน --</option>
+        </select>
 
         <label for="filter-dept" style="font-weight: 600; color: var(--text-muted); margin-left: 10px;">🏥 หน่วยงาน:</label>
         <div style="display: inline-flex; align-items: center; gap: 4px;">
@@ -275,6 +283,18 @@
         <div class="chart-card">
           <div class="chart-header">
             <div class="chart-title">
+              <span>📈</span> สถิติการรับแจ้งและการจัดเก็บรายเดือน (Monthly Trend)
+            </div>
+            <span style="font-size: 0.85rem; color: var(--text-muted);">เปรียบเทียบจำนวนรับแจ้ง เข้าเกณฑ์ ยินยอม และจัดเก็บสำเร็จในแต่ละเดือน</span>
+          </div>
+          <div class="chart-container" id="chart-monthly-container">
+            <canvas id="chart-monthly"></canvas>
+          </div>
+        </div>
+
+        <div class="chart-card">
+          <div class="chart-header">
+            <div class="chart-title">
               <span>🎁</span> สัดส่วนประเภทการบริจาค (Donation Breakdown)
             </div>
             <span style="font-size: 0.85rem; color: var(--text-muted);">จำแนกตามสัดส่วน Organ Only, Eye Only และ Organ & Eye</span>
@@ -344,6 +364,63 @@
               <!-- Populated dynamically by app.js -->
             </tbody>
             <tfoot id="master-table-foot">
+              <!-- Total row calculated dynamically -->
+            </tfoot>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2.5: Monthly Summary Table -->
+    <section id="tab-monthly" class="tab-content">
+      <div class="table-card">
+        <div class="table-header-bar">
+          <div class="table-header-title">
+            <span>📅</span> ตารางสรุปข้อมูล Potential Donor รายเดือน (<span id="monthly-table-period-title">ปีงบประมาณ 2570 (ต.ค. 69 - ก.ย. 70)</span>)
+          </div>
+          <div>
+            <button class="btn btn-primary btn-sm" onclick="exportMonthlyTableCSV()">
+              <span>📥</span> Export สรุปรายเดือน (CSV)
+            </button>
+          </div>
+        </div>
+
+        <div class="table-responsive">
+          <table class="master-table">
+            <thead>
+              <tr>
+                <th rowspan="2" class="header-group-report">เดือน / ปี</th>
+                <th rowspan="2" style="background:#f1f5f9; color:#1e293b;">จำนวน<br>(ราย)</th>
+                <th colspan="2" class="group-inform">รับแจ้ง</th>
+                <th colspan="2" class="group-status">status</th>
+                <th colspan="2" class="group-assess">ผลการประเมิน</th>
+                <th colspan="2" class="group-action">การดำเนินการ</th>
+                <th colspan="2" class="group-consent">ผลการเจรจา</th>
+                <th colspan="2" class="group-summary">สรุป</th>
+                <th colspan="3" class="group-donation">Donation</th>
+              </tr>
+              <tr>
+                <th class="group-inform">GCS 2T</th>
+                <th class="group-inform">cardiac Dead</th>
+                <th class="group-status">Potential organ donor</th>
+                <th class="group-status">Potential eye donor</th>
+                <th class="group-assess">เข้าเกณฑ์รับบริจาค</th>
+                <th class="group-assess">ไม่เข้าเกณฑ์บริจาค</th>
+                <th class="group-action">เจรจา</th>
+                <th class="group-action">ไม่ได้เจรจา</th>
+                <th class="group-consent">ยินยอม</th>
+                <th class="group-consent">ไม่ยินยอม</th>
+                <th class="group-summary">จัดเก็บ</th>
+                <th class="group-summary">ไม่ได้จัดเก็บ</th>
+                <th class="group-donation">Organ</th>
+                <th class="group-donation">Eye</th>
+                <th class="group-donation">Organ & Eye</th>
+              </tr>
+            </thead>
+            <tbody id="monthly-table-body">
+              <!-- Populated dynamically by app.js -->
+            </tbody>
+            <tfoot id="monthly-table-foot">
               <!-- Total row calculated dynamically -->
             </tfoot>
           </table>
