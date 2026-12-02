@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ระบบบันทึกข้อมูลและแดชบอร์ด Potential Donor (ต.ค. 68 - ก.ย. 69)</title>
+  <title>ระบบบันทึกข้อมูลและแดชบอร์ด Potential Donor</title>
   
   <!-- Thai Font: Sarabun -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -105,8 +105,9 @@
     <div class="action-bar no-print">
       <div class="filter-group">
         <label for="filter-period" style="font-weight: 600; color: var(--text-muted);">📅 ช่วงเวลา:</label>
-        <div style="display: inline-flex; align-items: center; gap: 4px;">
-          <select id="filter-period" class="select-input">
+        <div style="display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+          <div id="period-quick-buttons" class="period-quick-buttons"></div>
+          <select id="filter-period" class="select-input" title="เลือกช่วงเวลา / ปีงบประมาณ">
             <option value="all">ข้อมูลทั้งหมดในระบบ</option>
           </select>
           <button class="btn btn-secondary btn-sm admin-only" onclick="openManagePeriodsModal()" title="เพิ่ม / จัดการช่วงเวลา (ปีงบประมาณ)" style="padding: 8px 10px;">➕</button>
@@ -614,6 +615,7 @@
             <div class="form-group">
               <label class="form-label required" for="form-date">วันที่รับแจ้ง</label>
               <input type="date" id="form-date" class="date-input" required>
+              <small id="form-period-hint" style="display:block; margin-top:4px; font-size:0.78rem; color:var(--primary); font-weight:600;"></small>
             </div>
 
             <div class="form-group">

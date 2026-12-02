@@ -15,6 +15,13 @@ const DEFAULT_PERIODS = [
     shortLabel: "ตค68-กย69",
     startDate: "2025-10-01",
     endDate: "2026-09-30"
+  },
+  {
+    id: "fy70",
+    label: "ปีงบประมาณ 2570 (ต.ค. 69 - ก.ย. 70)",
+    shortLabel: "ตค69-กย70",
+    startDate: "2026-10-01",
+    endDate: "2027-09-30"
   }
 ];
 
@@ -55,6 +62,7 @@ let cases = [];
 let editingCaseId = null;
 
 // Initial Mock Cases for realistic clinical demonstration
+
 const SAMPLE_CASES = [
   {
     id: "CASE-202510-001",
@@ -432,7 +440,14 @@ function initFirebase() {
           }
           if (Array.isArray(data.periods) && data.periods.length > 0) {
             periods = data.periods;
+            const addedDefault = ensureDefaultFiscalYears();
             localStorage.setItem(PERIODS_STORAGE_KEY, JSON.stringify(periods));
+            if (addedDefault) {
+              syncSettingsToCloud();
+            }
+            if (!periods.some(p => p.id === currentFilterPeriod) && currentFilterPeriod !== "all") {
+              currentFilterPeriod = getDefaultActivePeriodId();
+            }
             renderPeriodDropdown();
             if (document.getElementById("manage-periods-modal")?.classList.contains("active")) {
               renderPeriodsList();
@@ -694,8 +709,21 @@ function computeSummaryMatrix(filteredCases) {
 
 // UI State & Filters
 let currentFilterDept = "all";
-let currentFilterPeriod = "fy69"; // default to first period or 'all'
+let currentFilterPeriod = "fy70"; // default to current fiscal year (2570)
 let currentSearch = "";
+
+function findPeriodForDate(dateStr) {
+  if (!dateStr) return null;
+  return periods.find(p => (!p.startDate || dateStr >= p.startDate) && (!p.endDate || dateStr <= p.endDate)) || null;
+}
+
+function getDefaultActivePeriodId() {
+  const today = new Date().toISOString().slice(0, 10);
+  const matchingToday = findPeriodForDate(today);
+  if (matchingToday) return matchingToday.id;
+  if (periods.some(p => p.id === "fy70")) return "fy70";
+  return periods.length > 0 ? periods[periods.length - 1].id : "all";
+}
 
 // Filter cases based on global filters
 function getFilteredCases() {
@@ -705,12 +733,16 @@ function getFilteredCases() {
       return false;
     }
 
-    // Period filter (dynamic from periods list)
+    // Period filter (dynamic from periods list, separated strictly by fiscal year)
     if (currentFilterPeriod !== "all") {
       const periodObj = periods.find(p => p.id === currentFilterPeriod);
       if (periodObj) {
-        if (periodObj.startDate && c.date < periodObj.startDate) return false;
-        if (periodObj.endDate && c.date > periodObj.endDate) return false;
+        if (c.date) {
+          if (periodObj.startDate && c.date < periodObj.startDate) return false;
+          if (periodObj.endDate && c.date > periodObj.endDate) return false;
+        } else if (c.periodId !== periodObj.id) {
+          return false;
+        }
       }
     }
 
@@ -1093,15 +1125,32 @@ function openNewCaseModal() {
   document.getElementById("case-modal-title").innerText = "➕ บันทึกข้อมูลเคส Potential Donor ใหม่";
   document.getElementById("case-form").reset();
 
-  // Set default date & time
+  // Set default date & time (match active period if today is outside it)
   const now = new Date();
-  document.getElementById("form-date").value = now.toISOString().slice(0, 10);
+  let defaultDate = now.toISOString().slice(0, 10);
+  if (currentFilterPeriod !== "all") {
+    const activePeriod = periods.find(p => p.id === currentFilterPeriod);
+    if (activePeriod) {
+      if ((activePeriod.startDate && defaultDate < activePeriod.startDate) ||
+          (activePeriod.endDate && defaultDate > activePeriod.endDate)) {
+        defaultDate = activePeriod.endDate || activePeriod.startDate || defaultDate;
+      }
+    }
+  }
+  document.getElementById("form-date").value = defaultDate;
   document.getElementById("form-time").value = now.toTimeString().slice(0, 5);
-  
-  // Generate ID
-  const dateStr = now.toISOString().slice(0, 7).replace("-", "");
-  const num = String(cases.length + 1).padStart(3, "0");
-  document.getElementById("form-id").value = `CASE-${dateStr}-${num}`;
+
+  // Generate unique ID based on selected date's month
+  const dateStr = defaultDate.slice(0, 7).replace("-", "");
+  const monthCount = cases.filter(c => c.id && c.id.startsWith(`CASE-${dateStr}-`)).length;
+  let seq = monthCount + 1;
+  let newId = `CASE-${dateStr}-${String(seq).padStart(3, "0")}`;
+  while (cases.some(c => c.id === newId)) {
+    seq += 1;
+    newId = `CASE-${dateStr}-${String(seq).padStart(3, "0")}`;
+  }
+  document.getElementById("form-id").value = newId;
+  updateFormPeriodHint();
 
   // Reset conditional fields
   handleAssessmentChange();
@@ -1176,6 +1225,7 @@ function editCase(id) {
   });
 
   document.getElementById("form-notes").value = c.notes || "";
+  updateFormPeriodHint();
 
   // Trigger conditional visibility
   handleAssessmentChange();
@@ -1244,11 +1294,13 @@ function handleCaseFormSubmit(e) {
   });
 
   const notes = document.getElementById("form-notes").value.trim();
+  const matchedPeriod = findPeriodForDate(date);
 
   const caseData = {
     id,
     date,
     time,
+    periodId: matchedPeriod ? matchedPeriod.id : "",
     dept,
     hn,
     name,
@@ -1457,6 +1509,8 @@ function exportMasterTableCSV() {
 // Export Detailed Cases to CSV
 function exportCasesCSV() {
   const filtered = getFilteredCases();
+  const activePeriod = periods.find(p => p.id === currentFilterPeriod);
+  const periodShort = activePeriod ? activePeriod.shortLabel : "ทั้งหมด";
   let csv = "\uFEFF";
   csv += "รหัสเคส,วันที่,เวลา,หน่วยงาน,HN,ชื่อ-นามสกุล,อายุ,เพศ,Diagnosis,ประเภทรับแจ้ง,Potential Organ,Potential Eye,ผลการประเมิน,เหตุผลไม่เข้าเกณฑ์,การเจรจา,เหตุผลไม่เจรจา,ผลการเจรจา,เหตุผลไม่ยินยอม,สรุปการจัดเก็บ,เหตุผลไม่ได้จัดเก็บ,Donation Type,อวัยวะที่จัดเก็บ,หมายเหตุ\n";
 
@@ -1489,8 +1543,8 @@ function exportCasesCSV() {
     csv += row.join(",") + "\n";
   });
 
-  downloadFile(csv, "Potential_Donor_Cases_Registry.csv", "text/csv;charset=utf-8;");
-  showToast("ส่งออกข้อมูลทะเบียนเคสสำเร็จ", "success");
+  downloadFile(csv, `Potential_Donor_Cases_${periodShort}.csv`, "text/csv;charset=utf-8;");
+  showToast(`ส่งออกข้อมูลทะเบียนเคส (${periodShort}) สำเร็จ`, "success");
 }
 
 // Backup JSON
@@ -1653,9 +1707,24 @@ function setupFilterListeners() {
 
   if (selectPeriod) {
     selectPeriod.addEventListener("change", (e) => {
-      currentFilterPeriod = e.target.value;
-      updatePeriodLabels();
-      renderAll();
+      selectPeriodById(e.target.value);
+    });
+  }
+
+  const formDateInput = document.getElementById("form-date");
+  if (formDateInput) {
+    formDateInput.addEventListener("change", () => {
+      updateFormPeriodHint();
+      if (!editingCaseId && formDateInput.value) {
+        const dateStr = formDateInput.value.slice(0, 7).replace("-", "");
+        let seq = cases.filter(c => c.id && c.id.startsWith(`CASE-${dateStr}-`)).length + 1;
+        let newId = `CASE-${dateStr}-${String(seq).padStart(3, "0")}`;
+        while (cases.some(c => c.id === newId)) {
+          seq += 1;
+          newId = `CASE-${dateStr}-${String(seq).padStart(3, "0")}`;
+        }
+        document.getElementById("form-id").value = newId;
+      }
     });
   }
 
@@ -1955,6 +2024,34 @@ function togglePasswordVisibility(inputId) {
 // Dynamic Periods & Departments Management
 // ==========================================
 
+function ensureDefaultFiscalYears() {
+  let changed = false;
+  DEFAULT_PERIODS.forEach(defP => {
+    const exists = periods.some(
+      p => p.id === defP.id || (p.startDate === defP.startDate && p.endDate === defP.endDate)
+    );
+    if (!exists) {
+      periods.push({ ...defP });
+      changed = true;
+    }
+  });
+  return changed;
+}
+
+function updateFormPeriodHint() {
+  const hintEl = document.getElementById("form-period-hint");
+  const dateInput = document.getElementById("form-date");
+  if (!hintEl || !dateInput) return;
+  const matched = findPeriodForDate(dateInput.value);
+  if (matched) {
+    hintEl.innerText = `📁 บันทึกแยกใน: ${matched.label}`;
+    hintEl.style.color = "var(--primary)";
+  } else {
+    hintEl.innerText = "📁 วันที่อยู่นอกช่วงปีงบประมาณที่กำหนด (จะแสดงในตัวเลือก 'ทั้งหมด')";
+    hintEl.style.color = "var(--text-muted)";
+  }
+}
+
 function initMetadata() {
   const savedDepts = localStorage.getItem(DEPTS_STORAGE_KEY);
   if (savedDepts) {
@@ -1973,19 +2070,21 @@ function initMetadata() {
   if (savedPeriods) {
     try {
       const parsed = JSON.parse(savedPeriods);
-      periods = Array.isArray(parsed) && parsed.length ? parsed : [...DEFAULT_PERIODS];
+      periods = Array.isArray(parsed) && parsed.length ? parsed : DEFAULT_PERIODS.map(p => ({ ...p }));
     } catch (e) {
-      periods = [...DEFAULT_PERIODS];
+      periods = DEFAULT_PERIODS.map(p => ({ ...p }));
     }
   } else {
-    periods = [...DEFAULT_PERIODS];
+    periods = DEFAULT_PERIODS.map(p => ({ ...p }));
     savePeriods();
   }
 
-  // Default to fy69 if available, else 'all'
-  if (!periods.some(p => p.id === currentFilterPeriod) && currentFilterPeriod !== "all") {
-    currentFilterPeriod = periods.length > 0 ? periods[0].id : "all";
+  if (ensureDefaultFiscalYears()) {
+    savePeriods();
   }
+
+  // Default to current fiscal year (FY 2570)
+  currentFilterPeriod = getDefaultActivePeriodId();
 }
 
 function saveDepartments() {
@@ -2036,6 +2135,17 @@ function renderDepartmentDropdowns() {
   if (settingsCount) settingsCount.innerText = departments.length;
 }
 
+function selectPeriodById(periodId) {
+  currentFilterPeriod = periodId;
+  const selectPeriod = document.getElementById("filter-period");
+  if (selectPeriod) selectPeriod.value = periodId;
+  document.querySelectorAll(".period-pill-btn").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.periodId === periodId);
+  });
+  updatePeriodLabels();
+  renderAll();
+}
+
 function renderPeriodDropdown() {
   const selectPeriod = document.getElementById("filter-period");
   if (!selectPeriod) return;
@@ -2054,6 +2164,32 @@ function renderPeriodDropdown() {
     currentFilterPeriod = "all";
     selectPeriod.value = "all";
   }
+
+  const quickContainer = document.getElementById("period-quick-buttons");
+  if (quickContainer) {
+    quickContainer.innerHTML = "";
+    periods.forEach(p => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `period-pill-btn${currentFilterPeriod === p.id ? " active" : ""}`;
+      btn.dataset.periodId = p.id;
+      const yearMatch = p.label.match(/25\d{2}/);
+      btn.innerText = yearMatch ? `ปีงบ ${yearMatch[0]}` : (p.shortLabel || p.label);
+      btn.title = p.label;
+      btn.onclick = () => selectPeriodById(p.id);
+      quickContainer.appendChild(btn);
+    });
+
+    const allBtn = document.createElement("button");
+    allBtn.type = "button";
+    allBtn.className = `period-pill-btn${currentFilterPeriod === "all" ? " active" : ""}`;
+    allBtn.dataset.periodId = "all";
+    allBtn.innerText = "ทั้งหมด";
+    allBtn.title = "ข้อมูลทั้งหมดในระบบ";
+    allBtn.onclick = () => selectPeriodById("all");
+    quickContainer.appendChild(allBtn);
+  }
+
   updatePeriodLabels();
 }
 
