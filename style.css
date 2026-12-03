@@ -1794,6 +1794,94 @@ body {
   white-space: nowrap;
 }
 
+/* Animated Bar Sweeps & Shimmer Effects */
+@keyframes barFillSweep {
+  0% {
+    transform: scaleX(0);
+    opacity: 0.45;
+  }
+  100% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+
+@keyframes pyramidExpand {
+  0% {
+    transform: scaleX(0.15);
+    opacity: 0.4;
+  }
+  100% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+
+@keyframes glassShimmer {
+  0% {
+    transform: translateX(-140%) skewX(-18deg);
+  }
+  100% {
+    transform: translateX(260%) skewX(-18deg);
+  }
+}
+
+@keyframes cardPopIn {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.pathway-step-card {
+  animation: cardPopIn 0.45s var(--spring-ease) both;
+  animation-delay: var(--step-delay, 0ms);
+}
+
+.pathway-progress-fill,
+.glass-bar-fill,
+.pyramid-bar {
+  position: relative;
+  overflow: hidden;
+}
+
+.pathway-progress-fill {
+  transform-origin: left center;
+  animation: barFillSweep 0.85s var(--spring-ease) both;
+  animation-delay: calc(var(--step-delay, 0ms) + 120ms);
+}
+
+.glass-bar-fill {
+  transform-origin: left center;
+  animation: barFillSweep 0.85s var(--spring-ease) both;
+  animation-delay: calc(var(--step-delay, 0ms) + 80ms);
+}
+
+.pyramid-bar {
+  transform-origin: center center;
+  animation: pyramidExpand 0.8s var(--spring-ease) both;
+  animation-delay: calc(var(--step-delay, 0ms) + 80ms);
+}
+
+.pathway-progress-fill::after,
+.glass-bar-fill::after,
+.pyramid-bar::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 42%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+  animation: glassShimmer 2.8s ease-in-out infinite;
+  animation-delay: calc(var(--step-delay, 0ms) + 500ms);
+  pointer-events: none;
+}
+
 /* Print Layout */
 @media print {
   .app-header, .app-sidebar, .action-bar, .nav-tabs, .btn, .modal-overlay, .toast-container, .no-print {

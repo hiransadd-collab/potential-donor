@@ -1089,46 +1089,46 @@ function updateFunnelDisplay(totals) {
   ];
 
   if (currentFunnelMode === "flow") {
-    container.innerHTML = `<div class="pathway-flow-grid">${steps.map(s => {
+    container.innerHTML = `<div class="pathway-flow-grid">${steps.map((s, idx) => {
       const pct = s.base > 0 ? Math.round((s.val / s.base) * 100) : 0;
       const barWidth = totals.count > 0 ? Math.max(6, Math.round((s.val / total) * 100)) : 0;
       return `
-        <div class="pathway-step-card">
+        <div class="pathway-step-card" style="--step-delay: ${idx * 90}ms;">
           <div class="pathway-step-top">
             <span class="pathway-step-badge">${s.icon} ${s.short}</span>
             <span class="pathway-rate-pill" style="background: ${s.grad};">${pct}%</span>
           </div>
           <div class="pathway-step-value">${s.val}<span class="pathway-step-unit">ราย</span></div>
           <div class="pathway-progress-track">
-            <div class="pathway-progress-fill" style="width: ${barWidth}%; background: ${s.grad};"></div>
+            <div class="pathway-progress-fill" style="width: ${barWidth}%; background: ${s.grad}; --step-delay: ${idx * 90}ms;"></div>
           </div>
           <div class="pathway-step-sub">${s.sub} • ${pct}% ${s.baseText}</div>
         </div>
       `;
     }).join("")}</div>`;
   } else if (currentFunnelMode === "pyramid") {
-    container.innerHTML = `<div class="pyramid-funnel-list">${steps.map(s => {
+    container.innerHTML = `<div class="pyramid-funnel-list">${steps.map((s, idx) => {
       const pct = s.base > 0 ? Math.round((s.val / s.base) * 100) : 0;
       const widthPct = totals.count > 0 ? Math.max(18, Math.round((s.val / total) * 100)) : 18;
       return `
         <div class="pyramid-row">
           <div class="pyramid-label">${s.icon} ${s.short}</div>
           <div class="pyramid-track">
-            <div class="pyramid-bar" style="width: ${widthPct}%; background: ${s.grad};">${s.val} ราย</div>
+            <div class="pyramid-bar" style="width: ${widthPct}%; background: ${s.grad}; --step-delay: ${idx * 90}ms;">${s.val} ราย</div>
           </div>
           <div class="pyramid-rate">${pct}%</div>
         </div>
       `;
     }).join("")}</div>`;
   } else {
-    container.innerHTML = `<div class="glass-bars-list">${steps.map(s => {
+    container.innerHTML = `<div class="glass-bars-list">${steps.map((s, idx) => {
       const pct = s.base > 0 ? Math.round((s.val / s.base) * 100) : 0;
       const widthPct = totals.count > 0 ? Math.max(10, Math.round((s.val / total) * 100)) : 0;
       return `
         <div class="glass-bar-row">
           <div class="glass-bar-label">${s.icon} ${s.short}</div>
           <div class="glass-bar-track">
-            <div class="glass-bar-fill" style="width: ${widthPct}%; background: ${s.grad};">${s.val} ราย</div>
+            <div class="glass-bar-fill" style="width: ${widthPct}%; background: ${s.grad}; --step-delay: ${idx * 90}ms;">${s.val} ราย</div>
           </div>
           <div class="pyramid-rate">${pct}%</div>
         </div>
@@ -1245,6 +1245,11 @@ function renderChartJs(matrix, totals) {
         indexAxis: isHorizontal ? "y" : "x",
         responsive: true,
         maintainAspectRatio: false,
+        animation: {
+          duration: 900,
+          easing: "easeOutQuart",
+          delay: (ctx) => (ctx.type === "data" && ctx.mode === "default" ? ctx.dataIndex * 45 : 0)
+        },
         plugins: {
           legend: baseLegend,
           tooltip: glassTooltip
@@ -1338,6 +1343,11 @@ function renderChartJs(matrix, totals) {
         responsive: true,
         maintainAspectRatio: false,
         interaction: { mode: "index", intersect: false },
+        animation: {
+          duration: 950,
+          easing: "easeOutQuart",
+          delay: (ctx) => (ctx.type === "data" && ctx.mode === "default" ? ctx.dataIndex * 55 : 0)
+        },
         plugins: {
           legend: baseLegend,
           tooltip: glassTooltip
@@ -2069,6 +2079,10 @@ function switchTab(tabId) {
   document.querySelectorAll(".tab-content").forEach(c => {
     c.classList.toggle("active", c.id === tabId);
   });
+  // Replay dashboard bar & chart animations when entering Dashboard Overview
+  if (tabId === "tab-dashboard") {
+    requestAnimationFrame(() => renderMasterTable());
+  }
   // On mobile, collapse sidebar after choosing a menu item
   if (window.innerWidth <= 900) {
     document.body.classList.add("sidebar-collapsed");
