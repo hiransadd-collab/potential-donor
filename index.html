@@ -72,6 +72,15 @@
         <button class="sidebar-close-btn" onclick="toggleSidebar()" title="ซ่อนแถบเมนู">&times;</button>
       </div>
 
+      <!-- Fiscal Year / Period Segmented Toggle (Above New Case Button) -->
+      <div class="sidebar-period-section">
+        <div class="sidebar-section-header">
+          <span>ปีงบประมาณ</span>
+          <button type="button" class="btn btn-secondary btn-sm admin-only" onclick="openManagePeriodsModal()" title="เพิ่ม / จัดการช่วงเวลา (ปีงบประมาณ)" style="padding: 2px 7px; font-size: 0.75rem;">➕</button>
+        </div>
+        <div id="period-quick-buttons" class="sidebar-period-list"></div>
+      </div>
+
       <div class="sidebar-action admin-only">
         <button class="btn btn-primary sidebar-new-case-btn" id="new-case-btn" onclick="openNewCaseModal()">
           <span>➕</span> บันทึกเคสใหม่
@@ -104,41 +113,25 @@
 
     <main class="main-container">
 
-    <!-- Global Filter & Search Action Bar -->
+    <!-- Compact Filter & Search Action Bar -->
     <div class="action-bar no-print">
       <div class="filter-group">
-        <label for="filter-period" style="font-weight: 600; color: var(--text-muted);">📅 ช่วงเวลา:</label>
-        <div style="display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap;">
-          <div id="period-quick-buttons" class="period-quick-buttons"></div>
-          <select id="filter-period" class="select-input" title="เลือกช่วงเวลา / ปีงบประมาณ">
-            <option value="all">ข้อมูลทั้งหมดในระบบ</option>
-          </select>
-          <button class="btn btn-secondary btn-sm admin-only" onclick="openManagePeriodsModal()" title="เพิ่ม / จัดการช่วงเวลา (ปีงบประมาณ)" style="padding: 8px 10px;">➕</button>
-        </div>
-
-        <label for="filter-month" style="font-weight: 600; color: var(--text-muted); margin-left: 10px;">🗓️ เดือน:</label>
+        <label for="filter-month" style="font-weight: 600; color: var(--text-muted);">🗓️ เดือน:</label>
         <select id="filter-month" class="select-input" title="กรองข้อมูลรายเดือน">
           <option value="all">-- ทุกเดือน --</option>
         </select>
 
-        <label for="filter-dept" style="font-weight: 600; color: var(--text-muted); margin-left: 10px;">🏥 หน่วยงาน:</label>
+        <label for="filter-dept" style="font-weight: 600; color: var(--text-muted); margin-left: 6px;">🏥 หน่วยงาน:</label>
         <div style="display: inline-flex; align-items: center; gap: 4px;">
           <select id="filter-dept" class="select-input">
             <option value="all">-- ทุกหน่วยงาน --</option>
           </select>
           <button class="btn btn-secondary btn-sm admin-only" onclick="openManageDeptsModal()" title="เพิ่ม / จัดการรายชื่อหน่วยงาน" style="padding: 8px 10px;">➕</button>
         </div>
-
-        <input type="text" id="filter-search" class="search-input" placeholder="🔍 ค้นหาเคส, HN, วินิจฉัย..." style="min-width: 220px;">
       </div>
 
       <div class="filter-group">
-        <button class="btn btn-secondary" onclick="exportMasterTableCSV()" title="ส่งออกตารางสรุป 26 หน่วยงานเป็นไฟล์ CSV / Excel">
-          <span>📥</span> ส่งออกตารางสรุป (CSV)
-        </button>
-        <button class="btn btn-secondary" onclick="exportCasesCSV()" title="ส่งออกรายการเคสทั้งหมดเป็น CSV">
-          <span>📑</span> ส่งออกรายชื่อเคส (CSV)
-        </button>
+        <input type="text" id="filter-search" class="search-input" placeholder="🔍 ค้นหาเคส, HN, วินิจฉัย..." style="min-width: 210px;">
         <button class="btn btn-secondary" onclick="window.print()" title="พิมพ์หน้ารายงาน">
           <span>🖨️</span> พิมพ์รายงาน
         </button>
@@ -207,73 +200,37 @@
 
       <!-- Conversion Funnel Section -->
       <div class="chart-card" style="margin-bottom: 1.5rem;">
-        <div class="chart-header">
-          <div class="chart-title">
-            <span>🔄</span> กระบวนการประสานงานและอัตราการเปลี่ยนผ่าน (Clinical Pathway Funnel)
-          </div>
-          <span style="font-size: 0.85rem; color: #64748b;">วิเคราะห์อัตราการสูญเสียในแต่ละขั้นตอน (Drop-off Rate)</span>
-        </div>
-        <div class="funnel-container">
-          <div class="funnel-step">
-            <div class="funnel-label">1. รับแจ้ง (Notified)</div>
-            <div class="funnel-bar-wrapper">
-              <div id="funnel-notify" class="funnel-bar" style="width: 100%; background: #0f766e;">
-                <span id="funnel-notify-text">0 ราย</span>
-              </div>
+        <div class="chart-header" style="flex-wrap: wrap; gap: 10px;">
+          <div>
+            <div class="chart-title">
+              <span>🔄</span> กระบวนการประสานงานและอัตราการเปลี่ยนผ่าน (Clinical Pathway)
             </div>
-            <div class="funnel-rate" id="funnel-notify-rate">100%</div>
+            <span style="font-size: 0.82rem; color: var(--text-muted);">วิเคราะห์อัตราการเปลี่ยนผ่านและจุดสูญเสียในแต่ละขั้นตอน (Drop-off Rate)</span>
           </div>
-
-          <div class="funnel-step">
-            <div class="funnel-label">2. เข้าเกณฑ์ (Eligible)</div>
-            <div class="funnel-bar-wrapper">
-              <div id="funnel-eligible" class="funnel-bar" style="width: 75%; background: #0284c7;">
-                <span id="funnel-eligible-text">0 ราย</span>
-              </div>
-            </div>
-            <div class="funnel-rate" id="funnel-eligible-rate">0%</div>
-          </div>
-
-          <div class="funnel-step">
-            <div class="funnel-label">3. เจรจา (Approached)</div>
-            <div class="funnel-bar-wrapper">
-              <div id="funnel-approach" class="funnel-bar" style="width: 60%; background: #8b5cf6;">
-                <span id="funnel-approach-text">0 ราย</span>
-              </div>
-            </div>
-            <div class="funnel-rate" id="funnel-approach-rate">0%</div>
-          </div>
-
-          <div class="funnel-step">
-            <div class="funnel-label">4. ยินยอม (Consented)</div>
-            <div class="funnel-bar-wrapper">
-              <div id="funnel-consent" class="funnel-bar" style="width: 45%; background: #f59e0b;">
-                <span id="funnel-consent-text">0 ราย</span>
-              </div>
-            </div>
-            <div class="funnel-rate" id="funnel-consent-rate">0%</div>
-          </div>
-
-          <div class="funnel-step">
-            <div class="funnel-label">5. จัดเก็บ (Retrieved)</div>
-            <div class="funnel-bar-wrapper">
-              <div id="funnel-retrieved" class="funnel-bar" style="width: 35%; background: #10b981;">
-                <span id="funnel-retrieved-text">0 ราย</span>
-              </div>
-            </div>
-            <div class="funnel-rate" id="funnel-retrieved-rate">0%</div>
+          <div class="chart-mode-switcher" id="funnel-mode-switcher">
+            <button type="button" class="chart-mode-btn active" data-funnel-mode="flow" onclick="setFunnelMode('flow')">✨ การ์ดโฟลว์</button>
+            <button type="button" class="chart-mode-btn" data-funnel-mode="pyramid" onclick="setFunnelMode('pyramid')">🔻 กรวยสมมาตร</button>
+            <button type="button" class="chart-mode-btn" data-funnel-mode="bars" onclick="setFunnelMode('bars')">📊 แถบยาว</button>
           </div>
         </div>
+        <div id="funnel-dynamic-container"></div>
       </div>
 
       <!-- Charts (Stacked Vertically so Donut chart has its own comfortable row) -->
       <div class="charts-grid">
         <div class="chart-card">
-          <div class="chart-header">
-            <div class="chart-title">
-              <span>🏥</span> หน่วยงานที่มีการรับแจ้งและการจัดเก็บสูงสุด (Top Departments)
+          <div class="chart-header" style="flex-wrap: wrap; gap: 10px;">
+            <div>
+              <div class="chart-title">
+                <span>🏥</span> หน่วยงานที่มีการรับแจ้งและการจัดเก็บสูงสุด (Top Departments)
+              </div>
+              <span style="font-size: 0.82rem; color: var(--text-muted);">เปรียบเทียบจำนวนรับแจ้งและการจัดเก็บสำเร็จตามหอผู้ป่วย</span>
             </div>
-            <span style="font-size: 0.85rem; color: var(--text-muted);">เปรียบเทียบจำนวนรับแจ้งและการจัดเก็บสำเร็จตามหอผู้ป่วย</span>
+            <div class="chart-mode-switcher" id="dept-chart-switcher">
+              <button type="button" class="chart-mode-btn active" data-chart-mode="bar" onclick="setChartMode('dept', 'bar')">📊 แท่งตั้ง</button>
+              <button type="button" class="chart-mode-btn" data-chart-mode="hbar" onclick="setChartMode('dept', 'hbar')">📐 แท่งนอน</button>
+              <button type="button" class="chart-mode-btn" data-chart-mode="line" onclick="setChartMode('dept', 'line')">📈 เส้นโค้ง</button>
+            </div>
           </div>
           <div class="chart-container" id="chart-departments-container">
             <canvas id="chart-departments"></canvas>
@@ -281,11 +238,18 @@
         </div>
 
         <div class="chart-card">
-          <div class="chart-header">
-            <div class="chart-title">
-              <span>📈</span> สถิติการรับแจ้งและการจัดเก็บรายเดือน (Monthly Trend)
+          <div class="chart-header" style="flex-wrap: wrap; gap: 10px;">
+            <div>
+              <div class="chart-title">
+                <span>📈</span> สถิติการรับแจ้งและการจัดเก็บรายเดือน (Monthly Trend)
+              </div>
+              <span style="font-size: 0.82rem; color: var(--text-muted);">เปรียบเทียบจำนวนรับแจ้ง เข้าเกณฑ์ ยินยอม และจัดเก็บสำเร็จในแต่ละเดือน</span>
             </div>
-            <span style="font-size: 0.85rem; color: var(--text-muted);">เปรียบเทียบจำนวนรับแจ้ง เข้าเกณฑ์ ยินยอม และจัดเก็บสำเร็จในแต่ละเดือน</span>
+            <div class="chart-mode-switcher" id="monthly-chart-switcher">
+              <button type="button" class="chart-mode-btn active" data-chart-mode="area" onclick="setChartMode('monthly', 'area')">📈 เส้นโค้ง</button>
+              <button type="button" class="chart-mode-btn" data-chart-mode="bar" onclick="setChartMode('monthly', 'bar')">📊 แท่งคู่</button>
+              <button type="button" class="chart-mode-btn" data-chart-mode="stacked" onclick="setChartMode('monthly', 'stacked')">📚 แท่งซ้อน</button>
+            </div>
           </div>
           <div class="chart-container" id="chart-monthly-container">
             <canvas id="chart-monthly"></canvas>
@@ -293,11 +257,18 @@
         </div>
 
         <div class="chart-card">
-          <div class="chart-header">
-            <div class="chart-title">
-              <span>🎁</span> สัดส่วนประเภทการบริจาค (Donation Breakdown)
+          <div class="chart-header" style="flex-wrap: wrap; gap: 10px;">
+            <div>
+              <div class="chart-title">
+                <span>🎁</span> สัดส่วนประเภทการบริจาค (Donation Breakdown)
+              </div>
+              <span style="font-size: 0.82rem; color: var(--text-muted);">จำแนกตามสัดส่วน Organ Only, Eye Only และ Organ & Eye</span>
             </div>
-            <span style="font-size: 0.85rem; color: var(--text-muted);">จำแนกตามสัดส่วน Organ Only, Eye Only และ Organ & Eye</span>
+            <div class="chart-mode-switcher" id="donut-chart-switcher">
+              <button type="button" class="chart-mode-btn active" data-chart-mode="doughnut" onclick="setChartMode('donut', 'doughnut')">🍩 โดนัท</button>
+              <button type="button" class="chart-mode-btn" data-chart-mode="pie" onclick="setChartMode('donut', 'pie')">🥧 พาย</button>
+              <button type="button" class="chart-mode-btn" data-chart-mode="polarArea" onclick="setChartMode('donut', 'polarArea')">🎯 โพลาร์</button>
+            </div>
           </div>
           <div class="chart-container donut-chart-wrapper" id="chart-donations-container">
             <canvas id="chart-donation-types"></canvas>

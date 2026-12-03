@@ -986,30 +986,162 @@ function updateDashboardKPIs(totals, totalCasesCount) {
   updateFunnelDisplay(totals);
 }
 
-function updateFunnelDisplay(totals) {
-  const total = totals.count || 1;
-  const setBar = (id, val, base) => {
-    const bar = document.getElementById(id);
-    const text = document.getElementById(id + "-text");
-    const rate = document.getElementById(id + "-rate");
-    if (!bar) return;
-    const pct = base > 0 ? Math.round((val / base) * 100) : 0;
-    const widthPct = Math.max(8, Math.round((val / total) * 100));
-    bar.style.width = `${widthPct}%`;
-    if (text) text.innerText = `${val} ราย`;
-    if (rate) rate.innerText = `${pct}%`;
-  };
+let currentFunnelMode = localStorage.getItem("potential_donor_funnel_mode_v1") || "flow";
+let chartModes = {
+  dept: localStorage.getItem("potential_donor_chart_dept_v1") || "bar",
+  monthly: localStorage.getItem("potential_donor_chart_monthly_v1") || "area",
+  donut: localStorage.getItem("potential_donor_chart_donut_v1") || "doughnut"
+};
+let lastDashboardTotals = null;
+let lastDashboardMatrix = null;
 
-  setBar("funnel-notify", totals.count, totals.count);
-  setBar("funnel-eligible", totals.eligible, totals.count);
-  setBar("funnel-approach", totals.negotiated, totals.eligible);
-  setBar("funnel-consent", totals.consented, totals.negotiated);
-  setBar("funnel-retrieved", totals.retrieved, totals.consented);
+function setFunnelMode(mode) {
+  currentFunnelMode = mode;
+  localStorage.setItem("potential_donor_funnel_mode_v1", mode);
+  document.querySelectorAll("#funnel-mode-switcher .chart-mode-btn").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.funnelMode === mode);
+  });
+  if (lastDashboardTotals) updateFunnelDisplay(lastDashboardTotals);
 }
 
-// Render Charts (Top Depts & Donation Types)
-function renderCharts(matrix, totals, cases) {
-  // Check if Chart.js is loaded
+function setChartMode(chartKey, mode) {
+  chartModes[chartKey] = mode;
+  localStorage.setItem(`potential_donor_chart_${chartKey}_v1`, mode);
+  syncChartSwitcherButtons();
+  if (lastDashboardMatrix && lastDashboardTotals) {
+    renderCharts(lastDashboardMatrix, lastDashboardTotals);
+  }
+}
+
+function syncChartSwitcherButtons() {
+  document.querySelectorAll("#funnel-mode-switcher .chart-mode-btn").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.funnelMode === currentFunnelMode);
+  });
+  document.querySelectorAll("#dept-chart-switcher .chart-mode-btn").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.chartMode === chartModes.dept);
+  });
+  document.querySelectorAll("#monthly-chart-switcher .chart-mode-btn").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.chartMode === chartModes.monthly);
+  });
+  document.querySelectorAll("#donut-chart-switcher .chart-mode-btn").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.chartMode === chartModes.donut);
+  });
+}
+
+function updateFunnelDisplay(totals) {
+  lastDashboardTotals = totals;
+  syncChartSwitcherButtons();
+  const container = document.getElementById("funnel-dynamic-container");
+  if (!container) return;
+
+  const total = totals.count || 1;
+  const steps = [
+    {
+      icon: "📢",
+      short: "1. รับแจ้ง",
+      sub: "Notified",
+      val: totals.count,
+      base: totals.count,
+      baseText: "ฐานเริ่มต้น",
+      grad: "linear-gradient(135deg, #0d9488, #14b8a6)",
+      color: "#0d9488"
+    },
+    {
+      icon: "🎯",
+      short: "2. เข้าเกณฑ์",
+      sub: "Eligible",
+      val: totals.eligible,
+      base: totals.count,
+      baseText: "ของรับแจ้ง",
+      grad: "linear-gradient(135deg, #0284c7, #38bdf8)",
+      color: "#0284c7"
+    },
+    {
+      icon: "🤝",
+      short: "3. เจรจา",
+      sub: "Approached",
+      val: totals.negotiated,
+      base: totals.eligible,
+      baseText: "ของเข้าเกณฑ์",
+      grad: "linear-gradient(135deg, #7c3aed, #a78bfa)",
+      color: "#8b5cf6"
+    },
+    {
+      icon: "✍️",
+      short: "4. ยินยอม",
+      sub: "Consented",
+      val: totals.consented,
+      base: totals.negotiated,
+      baseText: "ของการเจรจา",
+      grad: "linear-gradient(135deg, #d97706, #fbbf24)",
+      color: "#f59e0b"
+    },
+    {
+      icon: "💖",
+      short: "5. จัดเก็บสำเร็จ",
+      sub: "Retrieved",
+      val: totals.retrieved,
+      base: totals.consented,
+      baseText: "ของยินยอม",
+      grad: "linear-gradient(135deg, #059669, #34d399)",
+      color: "#10b981"
+    }
+  ];
+
+  if (currentFunnelMode === "flow") {
+    container.innerHTML = `<div class="pathway-flow-grid">${steps.map(s => {
+      const pct = s.base > 0 ? Math.round((s.val / s.base) * 100) : 0;
+      const barWidth = totals.count > 0 ? Math.max(6, Math.round((s.val / total) * 100)) : 0;
+      return `
+        <div class="pathway-step-card">
+          <div class="pathway-step-top">
+            <span class="pathway-step-badge">${s.icon} ${s.short}</span>
+            <span class="pathway-rate-pill" style="background: ${s.grad};">${pct}%</span>
+          </div>
+          <div class="pathway-step-value">${s.val}<span class="pathway-step-unit">ราย</span></div>
+          <div class="pathway-progress-track">
+            <div class="pathway-progress-fill" style="width: ${barWidth}%; background: ${s.grad};"></div>
+          </div>
+          <div class="pathway-step-sub">${s.sub} • ${pct}% ${s.baseText}</div>
+        </div>
+      `;
+    }).join("")}</div>`;
+  } else if (currentFunnelMode === "pyramid") {
+    container.innerHTML = `<div class="pyramid-funnel-list">${steps.map(s => {
+      const pct = s.base > 0 ? Math.round((s.val / s.base) * 100) : 0;
+      const widthPct = totals.count > 0 ? Math.max(18, Math.round((s.val / total) * 100)) : 18;
+      return `
+        <div class="pyramid-row">
+          <div class="pyramid-label">${s.icon} ${s.short}</div>
+          <div class="pyramid-track">
+            <div class="pyramid-bar" style="width: ${widthPct}%; background: ${s.grad};">${s.val} ราย</div>
+          </div>
+          <div class="pyramid-rate">${pct}%</div>
+        </div>
+      `;
+    }).join("")}</div>`;
+  } else {
+    container.innerHTML = `<div class="glass-bars-list">${steps.map(s => {
+      const pct = s.base > 0 ? Math.round((s.val / s.base) * 100) : 0;
+      const widthPct = totals.count > 0 ? Math.max(10, Math.round((s.val / total) * 100)) : 0;
+      return `
+        <div class="glass-bar-row">
+          <div class="glass-bar-label">${s.icon} ${s.short}</div>
+          <div class="glass-bar-track">
+            <div class="glass-bar-fill" style="width: ${widthPct}%; background: ${s.grad};">${s.val} ราย</div>
+          </div>
+          <div class="pyramid-rate">${pct}%</div>
+        </div>
+      `;
+    }).join("")}</div>`;
+  }
+}
+
+// Render Charts (Top Depts, Monthly Trend & Donation Types)
+function renderCharts(matrix, totals) {
+  lastDashboardMatrix = matrix;
+  lastDashboardTotals = totals;
+  syncChartSwitcherButtons();
   const hasChartJs = typeof Chart !== "undefined";
 
   if (hasChartJs) {
@@ -1023,14 +1155,42 @@ let deptBarChart = null;
 let monthlyTrendChart = null;
 let donationDonutChart = null;
 
+function makeVerticalGradient(ctx, topColor, bottomColor) {
+  const g = ctx.createLinearGradient(0, 0, 0, 320);
+  g.addColorStop(0, topColor);
+  g.addColorStop(1, bottomColor);
+  return g;
+}
+
 function renderChartJs(matrix, totals) {
-  // Determine dark mode & theme colors
   const isDark = document.documentElement.getAttribute("data-theme") === "dark";
   const textColor = isDark ? "#cbd5e1" : "#475569";
-  const gridColor = isDark ? "#334155" : "#e2e8f0";
+  const gridColor = isDark ? "rgba(148, 163, 184, 0.12)" : "rgba(148, 163, 184, 0.18)";
   const primaryColor = getComputedStyle(document.documentElement).getPropertyValue("--primary").trim() || "#0d9488";
 
-  // Sort top departments (up to 12 for wide layout)
+  const glassTooltip = {
+    backgroundColor: isDark ? "rgba(15, 23, 42, 0.9)" : "rgba(255, 255, 255, 0.95)",
+    titleColor: isDark ? "#f8fafc" : "#0f172a",
+    bodyColor: isDark ? "#e2e8f0" : "#334155",
+    borderColor: isDark ? "rgba(255, 255, 255, 0.16)" : "rgba(15, 23, 42, 0.08)",
+    borderWidth: 1,
+    cornerRadius: 12,
+    padding: 12,
+    boxPadding: 5
+  };
+
+  const baseLegend = {
+    position: "top",
+    labels: {
+      color: textColor,
+      usePointStyle: true,
+      pointStyle: "circle",
+      padding: 16,
+      font: { family: "Sarabun", weight: "600", size: 12 }
+    }
+  };
+
+  // 1. Top Departments Chart (Vertical Bar / Horizontal Bar / Smooth Line)
   const sortedDepts = Object.values(matrix)
     .filter(d => d.count > 0)
     .sort((a, b) => b.count - a.count)
@@ -1040,107 +1200,156 @@ function renderChartJs(matrix, totals) {
   const deptData = sortedDepts.map(d => d.count);
   const deptRetrieved = sortedDepts.map(d => d.retrieved);
 
-  // Department Bar Chart
-  const ctxDept = document.getElementById("chart-departments");
-  if (ctxDept) {
+  const ctxDeptEl = document.getElementById("chart-departments");
+  if (ctxDeptEl) {
     if (deptBarChart) deptBarChart.destroy();
-    deptBarChart = new Chart(ctxDept, {
-      type: "bar",
+    const ctx2d = ctxDeptEl.getContext("2d");
+    const mode = chartModes.dept;
+    const isLine = mode === "line";
+    const isHorizontal = mode === "hbar";
+
+    deptBarChart = new Chart(ctxDeptEl, {
+      type: isLine ? "line" : "bar",
       data: {
         labels: deptLabels.length ? deptLabels : ["ไม่มีข้อมูล"],
         datasets: [
           {
             label: "จำนวนรับแจ้ง (ราย)",
             data: deptData.length ? deptData : [0],
-            backgroundColor: primaryColor,
-            borderRadius: 6
+            backgroundColor: isLine ? makeVerticalGradient(ctx2d, "rgba(14, 165, 233, 0.35)", "rgba(14, 165, 233, 0.02)") : primaryColor,
+            borderColor: primaryColor,
+            borderWidth: isLine ? 3 : 0,
+            fill: isLine,
+            tension: 0.4,
+            pointRadius: isLine ? 4 : 0,
+            pointHoverRadius: 6,
+            borderRadius: isLine ? 0 : 10,
+            borderSkipped: false
           },
           {
             label: "จัดเก็บสำเร็จ (ราย)",
             data: deptRetrieved.length ? deptRetrieved : [0],
-            backgroundColor: "#10b981",
-            borderRadius: 6
+            backgroundColor: isLine ? makeVerticalGradient(ctx2d, "rgba(16, 185, 129, 0.32)", "rgba(16, 185, 129, 0.02)") : "#10b981",
+            borderColor: "#10b981",
+            borderWidth: isLine ? 3 : 0,
+            fill: isLine,
+            tension: 0.4,
+            pointRadius: isLine ? 4 : 0,
+            pointHoverRadius: 6,
+            borderRadius: isLine ? 0 : 10,
+            borderSkipped: false
           }
         ]
       },
       options: {
+        indexAxis: isHorizontal ? "y" : "x",
         responsive: true,
         maintainAspectRatio: false,
         plugins: {
-          legend: {
-            position: "top",
-            labels: { color: textColor }
-          }
+          legend: baseLegend,
+          tooltip: glassTooltip
         },
         scales: {
           x: {
-            ticks: { color: textColor },
-            grid: { color: gridColor }
+            beginAtZero: isHorizontal,
+            ticks: { precision: isHorizontal ? 0 : undefined, color: textColor },
+            grid: { color: gridColor },
+            border: { display: false, dash: [4, 4] }
           },
           y: {
-            beginAtZero: true,
-            ticks: { precision: 0, color: textColor },
-            grid: { color: gridColor }
+            beginAtZero: !isHorizontal,
+            ticks: { precision: !isHorizontal ? 0 : undefined, color: textColor },
+            grid: { color: gridColor },
+            border: { display: false, dash: [4, 4] }
           }
         }
       }
     });
   }
 
-  // Monthly Trend Chart (across all months in active period)
-  const ctxMonthly = document.getElementById("chart-monthly");
-  if (ctxMonthly) {
+  // 2. Monthly Trend Chart (Smooth Area / Grouped Bar / Stacked Bar)
+  const ctxMonthlyEl = document.getElementById("chart-monthly");
+  if (ctxMonthlyEl) {
     if (monthlyTrendChart) monthlyTrendChart.destroy();
+    const ctx2dM = ctxMonthlyEl.getContext("2d");
     const { matrix: monthlyMatrix } = computeMonthlyMatrix(getFilteredCases(true));
     const monthRows = Object.values(monthlyMatrix);
     const monthLabels = monthRows.map(m => m.label);
+    const mMode = chartModes.monthly;
+    const isArea = mMode === "area";
+    const isStacked = mMode === "stacked";
 
-    monthlyTrendChart = new Chart(ctxMonthly, {
-      type: "bar",
+    monthlyTrendChart = new Chart(ctxMonthlyEl, {
+      type: isArea ? "line" : "bar",
       data: {
         labels: monthLabels.length ? monthLabels : ["ไม่มีข้อมูล"],
         datasets: [
           {
             label: "รับแจ้ง (ราย)",
             data: monthRows.length ? monthRows.map(m => m.count) : [0],
-            backgroundColor: primaryColor,
-            borderRadius: 5
+            backgroundColor: isArea ? makeVerticalGradient(ctx2dM, "rgba(13, 148, 136, 0.28)", "rgba(13, 148, 136, 0.0)") : primaryColor,
+            borderColor: primaryColor,
+            borderWidth: isArea ? 3 : 0,
+            fill: isArea,
+            tension: 0.42,
+            pointRadius: isArea ? 4 : 0,
+            pointHoverRadius: 6,
+            borderRadius: isArea ? 0 : 8
           },
           {
             label: "เข้าเกณฑ์ (ราย)",
             data: monthRows.length ? monthRows.map(m => m.eligible) : [0],
-            backgroundColor: "#0284c7",
-            borderRadius: 5
+            backgroundColor: isArea ? makeVerticalGradient(ctx2dM, "rgba(2, 132, 199, 0.22)", "rgba(2, 132, 199, 0.0)") : "#0284c7",
+            borderColor: "#0284c7",
+            borderWidth: isArea ? 2.5 : 0,
+            fill: isArea,
+            tension: 0.42,
+            pointRadius: isArea ? 3.5 : 0,
+            pointHoverRadius: 6,
+            borderRadius: isArea ? 0 : 8
           },
           {
             label: "ยินยอม (ราย)",
             data: monthRows.length ? monthRows.map(m => m.consented) : [0],
-            backgroundColor: "#f59e0b",
-            borderRadius: 5
+            backgroundColor: isArea ? makeVerticalGradient(ctx2dM, "rgba(245, 158, 11, 0.2)", "rgba(245, 158, 11, 0.0)") : "#f59e0b",
+            borderColor: "#f59e0b",
+            borderWidth: isArea ? 2.5 : 0,
+            fill: isArea,
+            tension: 0.42,
+            pointRadius: isArea ? 3.5 : 0,
+            pointHoverRadius: 6,
+            borderRadius: isArea ? 0 : 8
           },
           {
             label: "จัดเก็บสำเร็จ (ราย)",
             data: monthRows.length ? monthRows.map(m => m.retrieved) : [0],
-            backgroundColor: "#10b981",
-            borderRadius: 5
+            backgroundColor: isArea ? makeVerticalGradient(ctx2dM, "rgba(16, 185, 129, 0.3)", "rgba(16, 185, 129, 0.0)") : "#10b981",
+            borderColor: "#10b981",
+            borderWidth: isArea ? 3 : 0,
+            fill: isArea,
+            tension: 0.42,
+            pointRadius: isArea ? 4 : 0,
+            pointHoverRadius: 6,
+            borderRadius: isArea ? 0 : 8
           }
         ]
       },
       options: {
         responsive: true,
         maintainAspectRatio: false,
+        interaction: { mode: "index", intersect: false },
         plugins: {
-          legend: {
-            position: "top",
-            labels: { color: textColor }
-          }
+          legend: baseLegend,
+          tooltip: glassTooltip
         },
         scales: {
           x: {
+            stacked: isStacked,
             ticks: { color: textColor },
             grid: { color: gridColor }
           },
           y: {
+            stacked: isStacked,
             beginAtZero: true,
             ticks: { precision: 0, color: textColor },
             grid: { color: gridColor }
@@ -1150,34 +1359,51 @@ function renderChartJs(matrix, totals) {
     });
   }
 
-  // Donation Type Donut Chart
+  // 3. Donation Type Chart (Doughnut / Pie / Polar Area)
   const ctxDonut = document.getElementById("chart-donation-types");
   if (ctxDonut) {
     if (donationDonutChart) donationDonutChart.destroy();
     const donorCounts = [totals.organOnly, totals.eyeOnly, totals.organAndEye];
     const totalDonors = donorCounts.reduce((a, b) => a + b, 0);
+    const dMode = chartModes.donut;
 
     donationDonutChart = new Chart(ctxDonut, {
-      type: "doughnut",
+      type: dMode,
       data: {
         labels: ["Organ Only", "Eye Only", "Organ & Eye"],
         datasets: [
           {
             data: totalDonors > 0 ? donorCounts : [1],
             backgroundColor: totalDonors > 0 ? [primaryColor, "#f59e0b", "#10b981"] : [isDark ? "#334155" : "#e2e8f0"],
-            borderWidth: 2,
-            borderColor: isDark ? "#1e293b" : "#ffffff"
+            borderWidth: dMode === "polarArea" ? 2 : 3,
+            borderColor: isDark ? "rgba(15, 23, 42, 0.85)" : "#ffffff",
+            borderRadius: dMode === "doughnut" ? 8 : 0,
+            hoverOffset: 8
           }
         ]
       },
       options: {
         responsive: true,
         maintainAspectRatio: false,
+        cutout: dMode === "doughnut" ? "66%" : undefined,
+        scales: dMode === "polarArea" ? {
+          r: {
+            ticks: { display: false },
+            grid: { color: gridColor }
+          }
+        } : undefined,
         plugins: {
           legend: {
             position: "bottom",
-            labels: { color: textColor }
-          }
+            labels: {
+              color: textColor,
+              usePointStyle: true,
+              pointStyle: "circle",
+              padding: 16,
+              font: { family: "Sarabun", weight: "600", size: 12 }
+            }
+          },
+          tooltip: glassTooltip
         }
       }
     });
@@ -2364,21 +2590,23 @@ function renderMonthDropdown() {
 
 function renderPeriodDropdown() {
   const selectPeriod = document.getElementById("filter-period");
-  if (!selectPeriod) return;
+  if (selectPeriod) {
+    selectPeriod.innerHTML = `<option value="all">ข้อมูลทั้งหมดในระบบ</option>`;
+    periods.forEach(p => {
+      const opt = document.createElement("option");
+      opt.value = p.id;
+      opt.innerText = p.label;
+      selectPeriod.appendChild(opt);
+    });
 
-  selectPeriod.innerHTML = `<option value="all">ข้อมูลทั้งหมดในระบบ</option>`;
-  periods.forEach(p => {
-    const opt = document.createElement("option");
-    opt.value = p.id;
-    opt.innerText = p.label;
-    selectPeriod.appendChild(opt);
-  });
-
-  if (currentFilterPeriod === "all" || periods.some(p => p.id === currentFilterPeriod)) {
-    selectPeriod.value = currentFilterPeriod;
-  } else {
+    if (currentFilterPeriod === "all" || periods.some(p => p.id === currentFilterPeriod)) {
+      selectPeriod.value = currentFilterPeriod;
+    } else {
+      currentFilterPeriod = "all";
+      selectPeriod.value = "all";
+    }
+  } else if (currentFilterPeriod !== "all" && !periods.some(p => p.id === currentFilterPeriod)) {
     currentFilterPeriod = "all";
-    selectPeriod.value = "all";
   }
 
   const quickContainer = document.getElementById("period-quick-buttons");
@@ -2389,8 +2617,8 @@ function renderPeriodDropdown() {
       btn.type = "button";
       btn.className = `period-pill-btn${currentFilterPeriod === p.id ? " active" : ""}`;
       btn.dataset.periodId = p.id;
-      const yearMatch = p.label.match(/25\d{2}/);
-      btn.innerText = yearMatch ? `ปีงบ ${yearMatch[0]}` : (p.shortLabel || p.label);
+      const yearMatch = p.label.match(/25(\d{2})/);
+      btn.innerText = yearMatch ? `ปี ${yearMatch[1]}` : (p.shortLabel || p.label);
       btn.title = p.label;
       btn.onclick = () => selectPeriodById(p.id);
       quickContainer.appendChild(btn);
